@@ -1,0 +1,5 @@
+/* 这里清空了 Vite 默认带的 index.css 以防覆盖我们的自定义颜色 */
+body {
+  margin: 0;
+  padding: 0;
+}
