@@ -1,7 +1,14 @@
 import type { CSSProperties, ChangeEvent } from 'react';
+import { CheckCircle2 } from 'lucide-react';
 import { useSettingStore } from '../stores/settingStore';
 import { useAuthStore } from '../stores/authStore';
 import type { AIProvider, ConnectionMode, OpenAIAPIMode } from '../types';
+
+const providerOptions: Array<{ value: AIProvider; label: string }> = [
+  { value: 'openai', label: 'OpenAI API' },
+  { value: 'deepseek', label: 'DeepSeek API' },
+  { value: 'ollama', label: '本地大模型 (Ollama)' },
+];
 
 export default function SettingsPage() {
   const connectionMode = useSettingStore((state) => state.connectionMode);
@@ -13,6 +20,7 @@ export default function SettingsPage() {
   );
   const baseUrl = useSettingStore((state) => state.baseUrl[state.provider]);
   const openAIAPIMode = useSettingStore((state) => state.apiMode.openai);
+  const runtimeCatalog = useSettingStore((state) => state.runtimeCatalog);
   const setConnectionMode = useSettingStore((state) => state.setConnectionMode);
   const setProductionApiUrl = useSettingStore((state) => state.setProductionApiUrl);
   const setProvider = useSettingStore((state) => state.setProvider);
@@ -22,6 +30,8 @@ export default function SettingsPage() {
   const setOpenAIAPIMode = useSettingStore((state) => state.setOpenAIAPIMode);
   const principal = useAuthStore((state) => state.principal);
   const logout = useAuthStore((state) => state.logout);
+  const providerRuntime = runtimeCatalog?.providers[provider];
+  const isProductionProxy = connectionMode === 'production-proxy';
 
   const handleProviderChange = (event: ChangeEvent<HTMLSelectElement>) => {
     setProvider(event.target.value as AIProvider);
@@ -96,9 +106,18 @@ export default function SettingsPage() {
         <div className="form-group">
           <label htmlFor="provider">AI 引擎</label>
           <select id="provider" value={provider} onChange={handleProviderChange} style={inputStyle}>
-            <option value="ollama">本地大模型 (Ollama)</option>
-            <option value="deepseek">DeepSeek API</option>
-            <option value="openai">OpenAI API</option>
+            {providerOptions.map((option) => {
+              const available = runtimeCatalog?.providers[option.value].available ?? true;
+              return (
+                <option
+                  key={option.value}
+                  value={option.value}
+                  disabled={isProductionProxy && !available}
+                >
+                  {option.label}{isProductionProxy && !available ? '（服务端未配置）' : ''}
+                </option>
+              );
+            })}
           </select>
         </div>
 
@@ -119,14 +138,27 @@ export default function SettingsPage() {
 
         <div className="form-group">
           <label htmlFor="model">模型名称 (Model ID)</label>
-          <input
-            id="model"
-            type="text"
-            value={model}
-            onChange={(event) => setModel(provider, event.target.value)}
-            style={inputStyle}
-          />
-          {connectionMode === 'production-proxy' && <small>模型必须位于服务端白名单中。</small>}
+          {isProductionProxy ? (
+            <select
+              id="model"
+              value={model}
+              onChange={(event) => setModel(provider, event.target.value)}
+              style={inputStyle}
+            >
+              {(providerRuntime?.models ?? []).map((modelId) => (
+                <option key={modelId} value={modelId}>{modelId}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              id="model"
+              type="text"
+              value={model}
+              onChange={(event) => setModel(provider, event.target.value)}
+              style={inputStyle}
+            />
+          )}
+          {isProductionProxy && <small>选项来自服务端模型白名单。</small>}
         </div>
 
         {provider === 'openai' && (
@@ -136,11 +168,21 @@ export default function SettingsPage() {
               id="openai-api-mode"
               value={openAIAPIMode}
               onChange={(event) => setOpenAIAPIMode(event.target.value as OpenAIAPIMode)}
+              disabled={isProductionProxy}
               style={inputStyle}
             >
-              <option value="chat-completions">Chat Completions</option>
-              <option value="responses">Responses API</option>
+              {isProductionProxy ? (
+                <option value={openAIAPIMode}>
+                  {openAIAPIMode === 'responses' ? 'Responses API' : 'Chat Completions'}
+                </option>
+              ) : (
+                <>
+                  <option value="chat-completions">Chat Completions</option>
+                  <option value="responses">Responses API</option>
+                </>
+              )}
             </select>
+            {isProductionProxy && <small>由服务端策略统一选择。</small>}
           </div>
         )}
 
@@ -156,6 +198,15 @@ export default function SettingsPage() {
             />
           </div>
         )}
+
+        <div className="settings-persist-status" role="status">
+          <CheckCircle2 size={17} aria-hidden="true" />
+          <span>
+            {isProductionProxy
+              ? `服务端配置已同步${runtimeCatalog?.mockLlm ? '（Mock LLM）' : ''} · 偏好已自动保存`
+              : '本地偏好已自动保存'}
+          </span>
+        </div>
       </section>
     </div>
   );

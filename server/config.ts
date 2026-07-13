@@ -28,7 +28,8 @@ const envSchema = z.object({
   MOCK_LLM: booleanFromEnv,
   OPENAI_API_KEY: z.string().optional(),
   OPENAI_BASE_URL: z.string().url().default('https://api.openai.com/v1'),
-  OPENAI_MODELS: z.string().default('gpt-4o-mini'),
+  OPENAI_MODELS: z.string().default('gpt-5.6'),
+  OPENAI_API_MODE: z.enum(['chat-completions', 'responses']).default('responses'),
   DEEPSEEK_API_KEY: z.string().optional(),
   DEEPSEEK_BASE_URL: z.string().url().default('https://api.deepseek.com/v1'),
   DEEPSEEK_MODELS: z.string().default('deepseek-chat'),
@@ -73,6 +74,7 @@ export interface AppConfig {
   aiMaxPromptTokens: number;
   upstreamTimeoutMs: number;
   mockLlm: boolean;
+  openaiApiMode: 'chat-completions' | 'responses';
   providers: {
     openai: ProviderRuntimeConfig;
     deepseek: ProviderRuntimeConfig;
@@ -142,6 +144,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     aiMaxPromptTokens: parsed.AI_MAX_PROMPT_TOKENS,
     upstreamTimeoutMs: parsed.UPSTREAM_TIMEOUT_MS,
     mockLlm: parsed.MOCK_LLM,
+    openaiApiMode: parsed.OPENAI_API_MODE,
     providers: {
       openai: {
         baseUrl: parsed.OPENAI_BASE_URL.replace(/\/$/, ''),

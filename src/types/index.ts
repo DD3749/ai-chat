@@ -33,6 +33,20 @@ export interface AIModel {
   provider: AIProvider;
 }
 
+export interface AIProviderRuntimeOption {
+  available: boolean;
+  models: string[];
+  defaultModel: string;
+}
+
+export interface AIProviderCatalog {
+  revision: string;
+  mockLlm: boolean;
+  defaultProvider: AIProvider;
+  openaiApiMode: OpenAIAPIMode;
+  providers: Record<AIProvider, AIProviderRuntimeOption>;
+}
+
 export interface Settings {
   connectionMode: ConnectionMode;
   productionApiUrl: string;

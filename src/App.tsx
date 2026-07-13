@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Menu } from 'lucide-react';
+import { Menu, RefreshCw } from 'lucide-react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useChatStore } from './stores/chatStore';
 import { useMonitorStore } from './stores/monitorStore';
@@ -78,6 +78,10 @@ function ApplicationLayout() {
   const bindMonitor = useMonitorStore(state => state.bind);
   const connectionMode = useSettingStore((state) => state.connectionMode);
   const productionApiUrl = useSettingStore((state) => state.productionApiUrl);
+  const catalogStatus = useSettingStore((state) => state.catalogStatus);
+  const catalogError = useSettingStore((state) => state.catalogError);
+  const syncRuntimeCatalog = useSettingStore((state) => state.syncRuntimeCatalog);
+  const clearRuntimeCatalog = useSettingStore((state) => state.clearRuntimeCatalog);
   const authStatus = useAuthStore((state) => state.status);
   const initializeAuth = useAuthStore((state) => state.initialize);
   const resetAuth = useAuthStore((state) => state.reset);
@@ -86,6 +90,14 @@ function ApplicationLayout() {
     if (connectionMode === 'production-proxy') void initializeAuth();
     else resetAuth();
   }, [connectionMode, initializeAuth, productionApiUrl, resetAuth]);
+
+  useEffect(() => {
+    if (connectionMode === 'production-proxy' && authStatus === 'authenticated') {
+      void syncRuntimeCatalog();
+      return;
+    }
+    clearRuntimeCatalog();
+  }, [authStatus, clearRuntimeCatalog, connectionMode, productionApiUrl, syncRuntimeCatalog]);
 
   useEffect(() => {
     loadConversations();
@@ -138,16 +150,34 @@ function ApplicationLayout() {
     return <AuthenticationGate />;
   }
 
+  if (connectionMode === 'production-proxy' && catalogStatus !== 'ready') {
+    if (catalogStatus === 'error') {
+      return (
+        <main className="runtime-config-state">
+          <h1>模型配置同步失败</h1>
+          <p>{catalogError ?? '无法读取服务端模型目录'}</p>
+          <button type="button" onClick={() => void syncRuntimeCatalog()}>
+            <RefreshCw size={18} aria-hidden="true" />
+            重新同步
+          </button>
+        </main>
+      );
+    }
+    return <div className="auth-loading">正在同步服务端模型配置...</div>;
+  }
+
   return (
     <div className="app-layout">
-      <button
-        className="mobile-menu-btn"
-        type="button"
-        onClick={() => setSidebarOpen(true)}
-        aria-label="打开导航"
-      >
-        <Menu size={21} aria-hidden="true" />
-      </button>
+      <div className="mobile-topbar">
+        <button
+          className="mobile-menu-btn"
+          type="button"
+          onClick={() => setSidebarOpen(true)}
+          aria-label="打开导航"
+        >
+          <Menu size={21} aria-hidden="true" />
+        </button>
+      </div>
       {sidebarOpen && (
         <button
           className="sidebar-backdrop"

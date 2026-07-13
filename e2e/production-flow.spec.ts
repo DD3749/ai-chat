@@ -16,6 +16,17 @@ test('streams a response through the production gateway', async ({ page }, testI
   });
 });
 
+test('syncs the model catalog and persists settings automatically', async ({ page }) => {
+  await page.goto('/settings');
+
+  await expect(page.getByLabel('AI 引擎')).toHaveValue('openai');
+  await expect(page.getByLabel('模型名称 (Model ID)')).toHaveValue('gpt-5.6');
+  await expect(page.getByLabel('OpenAI API 模式')).toHaveValue('responses');
+  await expect(page.getByLabel('OpenAI API 模式')).toBeDisabled();
+  await expect(page.getByRole('status')).toContainText('服务端配置已同步');
+  await expect(page.getByRole('status')).toContainText('偏好已自动保存');
+});
+
 test('mobile navigation opens as a drawer', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('mobile'));
   await page.getByRole('button', { name: '打开导航' }).click();

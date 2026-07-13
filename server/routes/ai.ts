@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Readable, Transform } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -53,6 +53,43 @@ interface RegisterAIRouteOptions {
   config: AppConfig;
   auditStore: AuditStore;
   requirePrincipal: RequirePrincipal;
+}
+
+const providerIds = ['openai', 'deepseek', 'ollama'] as const;
+
+function createProviderCatalog(config: AppConfig) {
+  const providers = {
+    openai: {
+      available: config.mockLlm || Boolean(config.providers.openai.apiKey),
+      models: [...config.providers.openai.models],
+      defaultModel: [...config.providers.openai.models][0] ?? '',
+    },
+    deepseek: {
+      available: config.mockLlm || Boolean(config.providers.deepseek.apiKey),
+      models: [...config.providers.deepseek.models],
+      defaultModel: [...config.providers.deepseek.models][0] ?? '',
+    },
+    ollama: {
+      available: true,
+      models: [...config.providers.ollama.models],
+      defaultModel: [...config.providers.ollama.models][0] ?? '',
+    },
+  };
+  const defaultProvider = providerIds.find(
+    (provider) => providers[provider].available && providers[provider].models.length > 0,
+  ) ?? 'ollama';
+  const catalog = {
+    mockLlm: config.mockLlm,
+    defaultProvider,
+    openaiApiMode: config.openaiApiMode,
+    providers,
+  };
+  const revision = createHash('sha256')
+    .update(JSON.stringify(catalog))
+    .digest('hex')
+    .slice(0, 16);
+
+  return { revision, ...catalog };
 }
 
 function toProviderMessages(messages: AIRequest['messages']) {
@@ -194,11 +231,53 @@ function createMockStream(body: AIRequest): { stream: Readable; contentType: str
   }
 
   if (body.provider === 'openai' && body.apiMode === 'responses') {
+    if (wantsTimeTool && !hasToolResult) {
+      const item = {
+        id: 'mock-time-item',
+        type: 'function_call',
+        call_id: 'mock-time-call',
+        name: 'get_current_time',
+        arguments: '{}',
+      };
+      return {
+        stream: Readable.from([
+          `event: response.created\ndata: ${JSON.stringify({ type: 'response.created' })}\n\n`,
+          `event: response.output_item.added\ndata: ${JSON.stringify({
+            type: 'response.output_item.added',
+            output_index: 0,
+            item,
+          })}\n\n`,
+          `event: response.completed\ndata: ${JSON.stringify({ type: 'response.completed' })}\n\n`,
+        ]),
+        contentType: 'text/event-stream; charset=utf-8',
+      };
+    }
     return {
       stream: Readable.from([
         `event: response.created\ndata: ${JSON.stringify({ type: 'response.created' })}\n\n`,
         `event: response.output_text.delta\ndata: ${JSON.stringify({ type: 'response.output_text.delta', delta: text })}\n\n`,
         `event: response.completed\ndata: ${JSON.stringify({ type: 'response.completed' })}\n\n`,
+      ]),
+      contentType: 'text/event-stream; charset=utf-8',
+    };
+  }
+
+  if (wantsTimeTool && !hasToolResult) {
+    return {
+      stream: Readable.from([
+        `data: ${JSON.stringify({
+          choices: [{
+            delta: {
+              tool_calls: [{
+                index: 0,
+                id: 'mock-time-call',
+                type: 'function',
+                function: { name: 'get_current_time', arguments: '{}' },
+              }],
+            },
+          }],
+        })}\n\n`,
+        'data: [DONE]\n\n',
       ]),
       contentType: 'text/event-stream; charset=utf-8',
     };
@@ -219,6 +298,9 @@ export async function registerAIRoute(
 ): Promise<void> {
   const limiter = new SlidingWindowRateLimiter(config.aiRequestsPerMinute, 60_000);
   const quota = new DailyTokenQuota(config.aiDailyTokenBudget);
+
+  app.get('/api/ai/catalog', { preHandler: requirePrincipal }, async () =>
+    createProviderCatalog(config));
 
   app.post('/api/ai/chat', { preHandler: requirePrincipal }, async (request, reply) => {
     const startedAt = Date.now();
@@ -317,6 +399,19 @@ export async function registerAIRoute(
         ...auditBase,
       });
       return reply.code(403).send({ error: 'MODEL_NOT_ALLOWED' });
+    }
+
+    if (body.provider === 'openai' && body.apiMode !== config.openaiApiMode) {
+      await auditStore.write({
+        id: randomUUID(),
+        timestamp: startedAt,
+        action: 'ai.chat',
+        outcome: 'denied',
+        statusCode: 403,
+        detail: 'OpenAI API mode is not enabled by server policy',
+        ...auditBase,
+      });
+      return reply.code(403).send({ error: 'API_MODE_NOT_ALLOWED' });
     }
 
     if (body.provider !== 'ollama' && !providerConfig.apiKey && !config.mockLlm) {

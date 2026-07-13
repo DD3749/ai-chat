@@ -68,11 +68,12 @@ npm run demo:production
 
 ```dotenv
 OPENAI_API_KEY=your-server-side-key
-OPENAI_MODELS=gpt-4o-mini
+OPENAI_MODELS=gpt-5.6
+OPENAI_API_MODE=responses
 MOCK_LLM=false
 ```
 
-然后运行 `npm run dev`。不要把密钥写入 `VITE_*` 变量；Vite 会把这类变量暴露给浏览器。
+停止正在运行的 Mock 演示，然后运行 `npm run demo:openai`。前端登录后会从 `/api/ai/catalog` 同步服务端 provider、模型白名单与 API 模式；只有白名单包含多个模型时才需要在下拉框中选择。不要把密钥写入 `VITE_*` 变量；Vite 会把这类变量暴露给浏览器。
 
 ## 生产启动
 

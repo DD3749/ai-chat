@@ -47,6 +47,20 @@ test('health and demo session endpoints are available', async (t) => {
   assert.match(Array.isArray(setCookie) ? setCookie.join(';') : (setCookie ?? ''), /HttpOnly/i);
 });
 
+test('AI catalog exposes server-owned model choices without credentials', async (t) => {
+  const app = await buildApp({ config: createTestConfig() });
+  t.after(() => app.close());
+
+  const response = await app.inject({ method: 'GET', url: '/api/ai/catalog' });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response.json().providers.openai.models, ['gpt-4o-mini']);
+  assert.equal(response.json().providers.openai.defaultModel, 'gpt-4o-mini');
+  assert.equal(response.json().defaultProvider, 'openai');
+  assert.equal(response.json().openaiApiMode, 'responses');
+  assert.equal(typeof response.json().revision, 'string');
+  assert.doesNotMatch(response.body, /apiKey|baseUrl|server-only-test-key/i);
+});
+
 test('production enables CSP and rejects disallowed CORS origins with 403', async (t) => {
   const app = await buildApp({
     config: createTestConfig({
@@ -95,6 +109,14 @@ test('AI gateway rejects client-owned credentials and non-allowlisted models', a
   });
   assert.equal(disallowedModel.statusCode, 403);
   assert.equal(disallowedModel.json().error, 'MODEL_NOT_ALLOWED');
+
+  const disallowedApiMode = await app.inject({
+    method: 'POST',
+    url: '/api/ai/chat',
+    payload: { ...validBody, apiMode: 'chat-completions' },
+  });
+  assert.equal(disallowedApiMode.statusCode, 403);
+  assert.equal(disallowedApiMode.json().error, 'API_MODE_NOT_ALLOWED');
 });
 
 test('mock Responses stream passes through and audit preview is redacted', async (t) => {

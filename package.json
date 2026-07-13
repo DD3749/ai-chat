@@ -19,6 +19,8 @@
     "dev:e2e": "cross-env NODE_ENV=test LOG_LEVEL=silent MOCK_LLM=true AUTH_MODE=demo EPHEMERAL_STORES=true CORS_ORIGINS=http://127.0.0.1:5174 PORT=8788 VITE_API_PROXY_TARGET=http://127.0.0.1:8788 concurrently -k -n web,api -c cyan,green \"vite --host 127.0.0.1 --port 5174\" \"tsx server/index.ts\"",
     "predemo:production": "npm run build:sdk",
     "demo:production": "cross-env NODE_ENV=development LOG_LEVEL=info MOCK_LLM=true AUTH_MODE=demo EPHEMERAL_STORES=false CORS_ORIGINS=http://127.0.0.1:5174 PORT=8788 VITE_API_PROXY_TARGET=http://127.0.0.1:8788 concurrently -k -n web,api -c cyan,green \"vite --host 127.0.0.1 --port 5174 --strictPort\" \"tsx server/index.ts\"",
+    "predemo:openai": "npm run build:sdk",
+    "demo:openai": "cross-env NODE_ENV=development LOG_LEVEL=info MOCK_LLM=false AUTH_MODE=demo EPHEMERAL_STORES=false CORS_ORIGINS=http://127.0.0.1:5174 PORT=8788 VITE_API_PROXY_TARGET=http://127.0.0.1:8788 concurrently -k -n web,api -c cyan,green \"vite --host 127.0.0.1 --port 5174 --strictPort\" \"tsx server/index.ts\"",
     "build": "npm run typecheck && vite build && npm run build:server",
     "build:sdk": "npm run build -w @interview/sky-monitor-sdk",
     "build:server": "tsup server/index.ts --format esm --platform node --target node22 --out-dir server-dist --sourcemap --clean",

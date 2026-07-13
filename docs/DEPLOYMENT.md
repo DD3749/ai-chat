@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | 学习原 Demo | 在 `study/demo-mastery` 运行 `npm run dev` | 浏览器直连/本地 | 浏览器 |
 | 生产链路本地演示 | `npm run demo:production` | Mock LLM | `data/` |
-| 本地真实模型开发 | `npm run dev` | 服务端 provider | `data/` |
+| 本地真实 OpenAI 演示 | `npm run demo:openai` | 服务端 OpenAI provider | `data/` |
 | 单节点部署 | Docker Compose | 服务端 provider | volume |
 | 商业多节点 | 容器平台 + 托管基础设施 | 服务端 provider | DB/Redis/Object/Vector |
 
@@ -43,14 +43,17 @@ Copy-Item .env.example .env
 ```dotenv
 MOCK_LLM=false
 OPENAI_API_KEY=replace-me
-OPENAI_MODELS=gpt-4o-mini
+OPENAI_MODELS=gpt-5.6
+OPENAI_API_MODE=responses
 ```
 
 运行：
 
 ```bash
-npm run dev
+npm run demo:openai
 ```
+
+登录后前端会通过 `/api/ai/catalog` 自动同步服务端默认 provider、模型白名单和 OpenAI API 模式。模型配置变化时自动迁移到新的服务端默认值；同一配置版本内保留用户在白名单中的选择。`demo:openai` 与 Mock 演示使用相同端口，切换前应先停止当前进程。
 
 浏览器请求中不应出现 provider API Key 或任意 Base URL。可在开发者工具 Network 中验证 `/api/ai/chat` payload。
 
