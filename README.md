@@ -2,6 +2,8 @@
 
 一个基于 React、TypeScript、Vite 的 AI Agent 工作台与前端监控 SDK 联动项目。项目重点不是普通聊天 UI，而是围绕大模型应用里的工程问题做设计：流式响应解析、Tool Calling 闭环、Responses API 适配、本地知识库检索、Agent Trace、Sky Monitor SDK 联动、MCP 工具适配、本地持久化、多标签同步、工具权限确认和核心逻辑测试。
 
+当前学习入口：[AI Chat Demo 完全掌握路线](./docs/demo_mastery_path.md)。先完成 Demo 毕业门槛，再进入生产级升级。
+
 ## 技术栈
 
 - React 19 + React Router
