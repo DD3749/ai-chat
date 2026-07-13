@@ -1,70 +1,87 @@
-import React from 'react';
+import type { MouseEvent } from 'react';
+import { Plus, Settings, Trash2, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useChatStore } from '../stores/chatStore';
 
-export default function Sidebar() {
-  const { conversations, activeId, createConversation, deleteConversation, setActiveId } = useChatStore();
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function Sidebar({ open, onClose }: SidebarProps) {
+  const conversations = useChatStore((state) => state.conversations);
+  const activeId = useChatStore((state) => state.activeId);
+  const createConversation = useChatStore((state) => state.createConversation);
+  const deleteConversation = useChatStore((state) => state.deleteConversation);
+  const setActiveId = useChatStore((state) => state.setActiveId);
   const navigate = useNavigate();
-  const { id: urlId } = useParams(); // 获取当前 URL 中的路由 ID
+  const { id: urlId } = useParams();
 
   const handleNewChat = async () => {
     const newId = await createConversation('新对话');
-    navigate(`/chat/${newId}`); // 编程式导航
+    navigate(`/chat/${newId}`);
+    onClose();
   };
 
   const handleSelectChat = (id: string) => {
     setActiveId(id);
     navigate(`/chat/${id}`);
+    onClose();
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation(); // 阻止事件冒泡触发选中
+  const handleDelete = async (event: MouseEvent, id: string) => {
+    event.stopPropagation();
     await deleteConversation(id);
-    if (activeId === id) {
-      navigate('/'); // 如果删除的是当前正处于的对话，则跳回首页
-    }
+    if (activeId === id) navigate('/');
   };
 
   const handleGotoSettings = () => {
     navigate('/settings');
+    onClose();
   };
 
   return (
-    <div className="sidebar">
+    <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="对话导航">
       <div className="sidebar-header">
-        <button className="new-chat-btn" onClick={handleNewChat}>
-          + 新建对话
+        <button className="new-chat-btn" type="button" onClick={() => void handleNewChat()}>
+          <Plus size={17} aria-hidden="true" />
+          新建对话
+        </button>
+        <button className="sidebar-close-btn" type="button" onClick={onClose} aria-label="关闭导航">
+          <X size={20} aria-hidden="true" />
         </button>
       </div>
-      
+
       <div className="conversation-list">
-        {conversations.map(conv => {
-          // 当前选中的判断以 URL ID 或全局 ActiveId 结合评估
-          const isActive = urlId === conv.id || activeId === conv.id;
+        {conversations.map((conversation) => {
+          const isActive = urlId === conversation.id || activeId === conversation.id;
           return (
-            <div 
-              key={conv.id} 
+            <div
+              key={conversation.id}
               className={`conversation-item ${isActive ? 'active' : ''}`}
-              onClick={() => handleSelectChat(conv.id)}
+              onClick={() => handleSelectChat(conversation.id)}
             >
-              <div className="conv-title">{conv.title}</div>
-              <button 
+              <div className="conv-title">{conversation.title}</div>
+              <button
                 className="delete-btn"
-                onClick={(e) => handleDelete(e, conv.id)}
+                type="button"
+                onClick={(event) => void handleDelete(event, conversation.id)}
+                aria-label={`删除对话 ${conversation.title}`}
                 title="删除会话"
               >
-                ×
+                <Trash2 size={15} aria-hidden="true" />
               </button>
             </div>
-          )
+          );
         })}
       </div>
 
       <div className="sidebar-footer">
-        <button className="settings-btn" onClick={handleGotoSettings}>
-          ⚙️ 系统设置
+        <button className="settings-btn" type="button" onClick={handleGotoSettings}>
+          <Settings size={17} aria-hidden="true" />
+          系统设置
         </button>
       </div>
-    </div>
+    </aside>
   );
 }

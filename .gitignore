@@ -10,12 +10,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+server-dist
+playwright-report
+test-results
+data
 *.local
 
 # Environment and local secrets
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.pem
 *.key
 

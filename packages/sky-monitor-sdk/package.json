@@ -1,6 +1,6 @@
 {
   "name": "@interview/sky-monitor-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Plugin-based frontend monitor SDK for AI streaming applications.",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -17,13 +17,11 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --clean"
+    "build": "tsup src/index.ts --format esm,cjs --dts --splitting --sourcemap --clean",
+    "dev": "tsup src/index.ts --format esm,cjs --dts --splitting --sourcemap --watch"
   },
-  "peerDependencies": {
-    "idb": "^8.0.0"
-  },
-  "devDependencies": {
-    "tsup": "^8.0.0",
-    "typescript": "^6.0.0"
+  "dependencies": {
+    "idb": "^8.0.0",
+    "rrweb": "^2.1.0"
   }
 }

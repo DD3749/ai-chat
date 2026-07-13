@@ -1,5 +1,5 @@
-import type { Message, ToolCall } from '../types';
-import { startAIStreamTrace } from '../monitor-sdk';
+import type { AIProvider, Message, OpenAIAPIMode, ToolCall } from '../types';
+import { startAIStreamTrace } from '@interview/sky-monitor-sdk';
 import { useSettingStore } from '../stores/settingStore';
 import { myTools, type ToolDefinition } from './toolsRegistry';
 import {
@@ -121,6 +121,18 @@ export const llmClient = {
     const baseUrl = state.baseUrl[provider];
     const model = state.models[provider];
 
+    if (state.connectionMode === 'production-proxy') {
+      return this.streamProductionProxy(
+        state.productionApiUrl,
+        provider,
+        state.apiMode.openai,
+        model,
+        messages,
+        signal,
+        onUpdate,
+      );
+    }
+
     if (provider === 'ollama') {
       return this.streamOllamaChat(baseUrl, model, toProviderMessages(messages), signal, onUpdate);
     }
@@ -135,6 +147,119 @@ export const llmClient = {
     }
 
     return this.streamOpenAIChat(baseUrl, model, apiKey, toProviderMessages(messages), signal, onUpdate);
+  },
+
+  async streamProductionProxy(
+    apiUrl: string,
+    provider: AIProvider,
+    apiMode: OpenAIAPIMode,
+    model: string,
+    messages: Message[],
+    signal?: AbortSignal,
+    onUpdate?: (content: string) => void,
+  ): Promise<ChatResult> {
+    const apiRoot = apiUrl.trim().replace(/\/$/, '');
+    const endpoint = `${apiRoot}/api/ai/chat`;
+    const streamTrace = startAIStreamTrace({
+      provider: `gateway-${provider}`,
+      model,
+      endpoint,
+    });
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          model,
+          apiMode: provider === 'openai' ? apiMode : 'chat-completions',
+          messages,
+          enabledTools: myTools.map((tool) => tool.function.name),
+        }),
+        signal,
+      });
+      streamTrace.markResponse(response.status);
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string; traceId?: string }
+          | null;
+        const reason = payload?.error ?? `HTTP_${response.status}`;
+        const traceId = payload?.traceId ? ` (trace: ${payload.traceId})` : '';
+        throw new Error(`AI 网关请求失败：${reason}${traceId}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('AI 网关响应体为空');
+
+      const decoder = new TextDecoder();
+      let fullText = '';
+      let buffer = '';
+      const openAIToolCalls: OpenAIToolCallBuffer = {};
+      const responsesToolCalls: ResponsesToolCallBuffer = {};
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        streamTrace.recordChunk(value);
+        const next = splitStreamChunk(buffer, decoder.decode(value, { stream: true }));
+        buffer = next.remainder;
+
+        for (const line of next.lines) {
+          try {
+            if (provider === 'ollama') {
+              const parsed = parseOllamaStreamLine(line);
+              if (!parsed) continue;
+              if (parsed.content) {
+                fullText += parsed.content;
+                onUpdate?.(fullText);
+              }
+              if (parsed.toolCalls) {
+                streamTrace.complete();
+                return { content: fullText, tool_calls: parsed.toolCalls };
+              }
+              continue;
+            }
+
+            if (provider === 'openai' && apiMode === 'responses') {
+              const parsed = parseResponsesStreamLine(line);
+              if (!parsed || parsed.done) continue;
+              if (parsed.content) {
+                fullText += parsed.content;
+                onUpdate?.(fullText);
+              }
+              appendResponsesToolCallDeltas(responsesToolCalls, parsed.toolCallDeltas);
+              continue;
+            }
+
+            const parsed = parseOpenAIStreamLine(line);
+            if (!parsed || parsed.done) continue;
+            if (parsed.content) {
+              fullText += parsed.content;
+              onUpdate?.(fullText);
+            }
+            appendOpenAIToolCallDeltas(openAIToolCalls, parsed.toolCallDeltas);
+          } catch {
+            console.debug('Gateway stream line skipped');
+          }
+        }
+      }
+
+      streamTrace.complete();
+      const collectedTools =
+        provider === 'openai' && apiMode === 'responses'
+          ? collectResponsesToolCalls(responsesToolCalls)
+          : collectOpenAIToolCalls(openAIToolCalls);
+      return collectedTools.length > 0
+        ? { content: fullText, tool_calls: collectedTools }
+        : { content: fullText };
+    } catch (error) {
+      closeStreamTraceOnError(streamTrace, error);
+      throw error;
+    }
   },
 
   async streamOllamaChat(

@@ -629,7 +629,7 @@
 
 @media (max-width: 720px) {
   .chat-header {
-    padding: 0 14px;
+    padding: 0 14px 0 62px;
   }
 
   .input-area-container {

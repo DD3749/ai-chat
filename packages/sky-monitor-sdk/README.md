@@ -1,15 +1,20 @@
-# Sky Monitor SDK Package Skeleton
+# @interview/sky-monitor-sdk
 
-This package folder is the interview-production packaging target for the monitor SDK.
+Plugin-based browser monitoring SDK used by AI Chat.
 
-Current working implementation lives in `../../src/monitor-sdk` and is already integrated with `ai-chat`.
+## Capabilities
 
-Production packaging plan:
+- Error, unhandled rejection, Fetch/XHR, performance and SPA route plugins.
+- AI stream metrics including response time, TTFT, TTLB, stalls, bytes and chunks.
+- Batched transport with exponential backoff, online retry and page-hide Beacon fallback.
+- IndexedDB offline queue with event-id deduplication on the report server.
+- ESM, CommonJS and declaration outputs built by `tsup`.
 
-- Move `src/monitor-sdk` into this package.
-- Build with `tsup` to emit ESM, CJS, and type declarations.
-- Keep plugins tree-shakable.
-- Publish only `dist`.
-- Link into `ai-chat` through workspace dependency during local development.
+## Local development
 
-The current skeleton exists to show the package boundary and release contract without turning this repository into a full monorepo yet.
+```bash
+npm run build -w @interview/sky-monitor-sdk
+```
+
+The root workspace consumes this package by package name. Source ownership lives entirely in this
+directory; the application no longer re-exports an implementation from `src/monitor-sdk`.

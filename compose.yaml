@@ -1,0 +1,32 @@
+services:
+  ai-chat:
+    build:
+      context: .
+    ports:
+      - "8787:8787"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 8787
+      TRUST_PROXY: "true"
+      SERVE_STATIC: "true"
+      AUTH_MODE: local
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is required}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      BOOTSTRAP_ADMIN_PASSWORD_HASH: ${BOOTSTRAP_ADMIN_PASSWORD_HASH:?BOOTSTRAP_ADMIN_PASSWORD_HASH is required}
+      BOOTSTRAP_WORKSPACE_ID: ${BOOTSTRAP_WORKSPACE_ID:-workspace_production}
+      METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN is required}
+      TOOL_CAPABILITY_SECRET: ${TOOL_CAPABILITY_SECRET:?TOOL_CAPABILITY_SECRET is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://127.0.0.1:8787}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODELS: ${OPENAI_MODELS:-gpt-4o-mini}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODELS: ${DEEPSEEK_MODELS:-deepseek-chat}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODELS: ${OLLAMA_MODELS:-qwen2.5-coder:7b}
+    volumes:
+      - ai_chat_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ai_chat_data:

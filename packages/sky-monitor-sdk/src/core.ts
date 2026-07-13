@@ -25,17 +25,30 @@ export class SkyMonitorSDK {
   private events: MonitorEvent[] = [];
   private listeners = new Set<EventListener>();
   private disposers: Array<() => void> = [];
-  private transport = new MonitorTransport();
+  private transport: MonitorTransport | null = null;
   private initialized = false;
 
   init(config: MonitorSDKConfig): void {
     if (this.initialized) return;
 
+    const sampleRate = config.sampleRate ?? defaultConfig.sampleRate ?? 1;
+    const maxEvents = config.maxEvents ?? defaultConfig.maxEvents ?? 300;
     this.config = {
       ...defaultConfig,
       ...config,
+      sampleRate: Number.isFinite(sampleRate)
+        ? Math.min(1, Math.max(0, sampleRate))
+        : 1,
+      maxEvents: Number.isFinite(maxEvents)
+        ? Math.min(10_000, Math.max(1, Math.floor(maxEvents)))
+        : 300,
     };
-    this.transport = new MonitorTransport(this.config.dsn);
+    this.transport = new MonitorTransport({
+      dsn: this.config.dsn,
+      batchSize: this.config.batchSize,
+      flushIntervalMs: this.config.flushIntervalMs,
+      maxRetries: this.config.maxRetries,
+    });
     this.initialized = true;
 
     const context = this.createContext();
@@ -58,6 +71,8 @@ export class SkyMonitorSDK {
     for (const dispose of this.disposers.splice(0)) {
       dispose();
     }
+    this.transport?.dispose();
+    this.transport = null;
     this.initialized = false;
   }
 
@@ -86,7 +101,7 @@ export class SkyMonitorSDK {
       listener(event);
     }
 
-    void this.transport.enqueue(event);
+    void this.transport?.enqueue(event);
     if (this.config.debug) {
       console.info('[SkyMonitor]', event.type, event.name, event.payload);
     }
@@ -103,7 +118,7 @@ export class SkyMonitorSDK {
       appId: this.config.appId,
       env: this.config.env ?? 'local',
       eventCount: this.events.length,
-      queueSize: this.transport.getQueueSize(),
+      queueSize: this.transport?.getQueueSize() ?? 0,
       recentEvents,
       aiStreamEvents: this.events.filter((event) => event.type.startsWith('ai_stream')).slice(-limit),
       errorEvents: this.events
@@ -117,7 +132,7 @@ export class SkyMonitorSDK {
   }
 
   flush(): Promise<void> {
-    return this.transport.flush();
+    return this.transport?.flush() ?? Promise.resolve();
   }
 
   private createContext(): MonitorContext {

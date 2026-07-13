@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isProductionProxyMode } from '../services/apiClient';
 import {
   getKnowledgeFileSupportMessage,
   isSupportedKnowledgeFile,
@@ -9,6 +10,7 @@ import {
   type KnowledgeSearchHit,
 } from '../services/knowledgeBase';
 import { knowledgeDbService } from '../services/knowledgeDb';
+import { knowledgeGateway } from '../services/knowledgeGateway';
 
 interface KnowledgeState {
   files: KnowledgeFileMeta[];
@@ -20,7 +22,7 @@ interface KnowledgeState {
   addKnowledgeFile: (file: File) => Promise<void>;
   deleteKnowledgeFile: (fileId: string) => Promise<void>;
   clearKnowledgeBase: () => Promise<void>;
-  searchKnowledge: (query: string, limit?: number) => KnowledgeSearchHit[];
+  searchKnowledge: (query: string, limit?: number) => Promise<KnowledgeSearchHit[]>;
   clearLastHits: () => void;
 }
 
@@ -34,13 +36,18 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
   loadKnowledgeBase: async () => {
     set({ loading: true, error: null });
     try {
-      const [files, chunks] = await Promise.all([
-        knowledgeDbService.getAllFiles(),
-        knowledgeDbService.getAllChunks(),
-      ]);
-      set({ files, chunks });
-    } catch (err) {
-      set({ error: err instanceof Error ? err.message : '知识库加载失败' });
+      if (isProductionProxyMode()) {
+        const files = await knowledgeGateway.listFiles();
+        set({ files, chunks: [], lastHits: [] });
+      } else {
+        const [files, chunks] = await Promise.all([
+          knowledgeDbService.getAllFiles(),
+          knowledgeDbService.getAllChunks(),
+        ]);
+        set({ files, chunks, lastHits: [] });
+      }
+    } catch (error) {
+      set({ error: error instanceof Error ? error.message : '知识库加载失败' });
     } finally {
       set({ loading: false });
     }
@@ -49,18 +56,19 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
   addKnowledgeFile: async (file) => {
     set({ loading: true, error: null });
     try {
-      if (!isSupportedKnowledgeFile(file)) {
-        throw new Error(getKnowledgeFileSupportMessage());
+      if (!isSupportedKnowledgeFile(file)) throw new Error(getKnowledgeFileSupportMessage());
+
+      if (isProductionProxyMode()) {
+        const fileMeta = await knowledgeGateway.upload(file);
+        set((state) => ({ files: [...state.files, fileMeta] }));
+        return;
       }
 
       const text = await file.text();
       const createdAt = Date.now();
       const fileId = crypto.randomUUID();
       const chunks = splitKnowledgeText(fileId, file.name, text, createdAt);
-
-      if (chunks.length === 0) {
-        throw new Error('文件内容为空，无法加入知识库。');
-      }
+      if (chunks.length === 0) throw new Error('文件内容为空，无法加入知识库。');
 
       const fileMeta: KnowledgeFileMeta = {
         id: fileId,
@@ -70,24 +78,23 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
         chunkCount: chunks.length,
         createdAt,
       };
-
       await knowledgeDbService.saveFileWithChunks(fileMeta, chunks);
-
       set((state) => ({
         files: [...state.files, fileMeta],
         chunks: [...state.chunks, ...chunks],
       }));
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : '文件上传失败';
-      set({ error: errorMessage });
-      throw new Error(errorMessage);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '文件上传失败';
+      set({ error: message });
+      throw new Error(message);
     } finally {
       set({ loading: false });
     }
   },
 
   deleteKnowledgeFile: async (fileId) => {
-    await knowledgeDbService.deleteFile(fileId);
+    if (isProductionProxyMode()) await knowledgeGateway.deleteFile(fileId);
+    else await knowledgeDbService.deleteFile(fileId);
     set((state) => ({
       files: state.files.filter((file) => file.id !== fileId),
       chunks: state.chunks.filter((chunk) => chunk.fileId !== fileId),
@@ -96,12 +103,15 @@ export const useKnowledgeStore = create<KnowledgeState>((set, get) => ({
   },
 
   clearKnowledgeBase: async () => {
-    await knowledgeDbService.clear();
+    if (isProductionProxyMode()) await knowledgeGateway.clear();
+    else await knowledgeDbService.clear();
     set({ files: [], chunks: [], lastHits: [] });
   },
 
-  searchKnowledge: (query, limit = 4) => {
-    const hits = searchKnowledgeChunks(get().chunks, query, limit);
+  searchKnowledge: async (query, limit = 4) => {
+    const hits = isProductionProxyMode()
+      ? await knowledgeGateway.search(query, limit)
+      : searchKnowledgeChunks(get().chunks, query, limit);
     set({ lastHits: hits });
     return hits;
   },

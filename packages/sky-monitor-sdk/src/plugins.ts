@@ -1,5 +1,6 @@
 import type { MonitorContext, MonitorPlugin } from './types';
 import { normalizeFetchRequest, redactUrl, sanitizeHeaders, shouldIgnoreUrl } from './httpUtils';
+import { createMonitorId } from './id';
 
 function isBrowser() {
   return typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -370,6 +371,78 @@ export class ReplayPlugin implements MonitorPlugin {
       window.removeEventListener('click', onInteraction, true);
       window.removeEventListener('input', onInteraction, true);
       window.removeEventListener('scroll', onInteraction, true);
+    };
+  }
+}
+
+export interface RRWebPluginOptions {
+  flushIntervalMs?: number;
+  maxSegmentEvents?: number;
+}
+
+export class RRWebPlugin implements MonitorPlugin {
+  name = 'RRWebPlugin';
+  private readonly flushIntervalMs: number;
+  private readonly maxSegmentEvents: number;
+
+  constructor(options: RRWebPluginOptions = {}) {
+    this.flushIntervalMs = Math.min(60_000, Math.max(1_000, options.flushIntervalMs ?? 5_000));
+    this.maxSegmentEvents = Math.min(500, Math.max(1, Math.floor(options.maxSegmentEvents ?? 30)));
+  }
+
+  setup(context: MonitorContext) {
+    if (!isBrowser()) return;
+    let events: unknown[] = [];
+    let stopped = false;
+    let stopRecording: (() => void) | undefined;
+    const maxSegmentEvents = this.maxSegmentEvents;
+
+    const flush = () => {
+      if (events.length === 0) return;
+      const segment = events;
+      events = [];
+      context.capture({
+        type: 'replay:segment',
+        name: 'rrweb segment',
+        payload: {
+          segmentId: createMonitorId('replay'),
+          eventCount: segment.length,
+          events: segment,
+        },
+      });
+    };
+
+    const timer = window.setInterval(flush, this.flushIntervalMs);
+    void import('rrweb').then(({ record }) => {
+      if (stopped) return;
+      stopRecording = record({
+        emit(event) {
+          events.push(event);
+          if (events.length >= maxSegmentEvents) flush();
+        },
+        maskAllInputs: true,
+        maskTextSelector: '.message-content, .knowledge-panel, [data-private="true"]',
+        blockClass: 'sky-monitor-block',
+        slimDOMOptions: true,
+        recordCanvas: false,
+        collectFonts: false,
+        inlineImages: false,
+        checkoutEveryNms: 60_000,
+      });
+    }).catch((error: unknown) => {
+      context.capture({
+        type: 'error',
+        name: 'rrweb recorder failed to load',
+        severity: 'warning',
+        payload: { message: error instanceof Error ? error.message : String(error) },
+      });
+    });
+
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      stopRecording?.();
+      flush();
     };
   }
 }

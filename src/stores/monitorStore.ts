@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { skyMonitor, summarizeMonitorSnapshot, type MonitorEvent, type MonitorInsight } from '../monitor-sdk';
+import {
+  skyMonitor,
+  summarizeMonitorSnapshot,
+  type MonitorEvent,
+  type MonitorInsight,
+} from '@interview/sky-monitor-sdk';
 
 interface MonitorState {
   events: MonitorEvent[];

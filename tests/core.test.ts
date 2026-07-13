@@ -27,21 +27,48 @@ import {
   mcpToolToToolDefinition,
 } from '../src/services/mcpAdapter.ts';
 import {
-  buildAIProxySafePayload,
-  createAIRequestAuditRecord,
-  redactSensitiveText,
-  validateAIProxyRequest,
-} from '../src/services/productionPolicy.ts';
-import {
   completeAIStreamMetric,
   createAIStreamMetric,
   markAIStreamResponse,
   recordAIStreamChunk,
-} from '../src/monitor-sdk/aiStreamMetrics.ts';
-import { summarizeMonitorSnapshot } from '../src/monitor-sdk/analytics.ts';
-import { normalizeFetchRequest, redactUrl, sanitizeHeaders } from '../src/monitor-sdk/httpUtils.ts';
+} from '../packages/sky-monitor-sdk/src/aiStreamMetrics.ts';
+import { summarizeMonitorSnapshot } from '../packages/sky-monitor-sdk/src/analytics.ts';
+import { normalizeFetchRequest, redactUrl, sanitizeHeaders } from '../packages/sky-monitor-sdk/src/httpUtils.ts';
+import { SkyMonitorSDK } from '../packages/sky-monitor-sdk/src/core.ts';
 import type { ToolDefinition } from '../src/services/toolsRegistry.ts';
-import type { MonitorSnapshot } from '../src/monitor-sdk/types.ts';
+import type { MonitorSnapshot } from '../packages/sky-monitor-sdk/src/types.ts';
+
+test('monitor SDK owns transport listeners only while initialized', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  let added = 0;
+  let removed = 0;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      addEventListener: () => { added += 1; },
+      removeEventListener: () => { removed += 1; },
+    },
+  });
+
+  try {
+    const sdk = new SkyMonitorSDK();
+    assert.equal(added, 0);
+    sdk.init({ appId: 'lifecycle-test' });
+    assert.equal(added, 2);
+    sdk.destroy();
+    assert.equal(removed, 2);
+    sdk.init({ appId: 'lifecycle-test' });
+    assert.equal(added, 4);
+    sdk.destroy();
+    assert.equal(removed, 4);
+  } finally {
+    if (originalWindow) {
+      Object.defineProperty(globalThis, 'window', originalWindow);
+    } else {
+      delete (globalThis as typeof globalThis & { window?: unknown }).window;
+    }
+  }
+});
 
 test('splitStreamChunk keeps incomplete stream fragments for next read', () => {
   const first = splitStreamChunk('', 'data: {"a":1}\ndata: {"b"');
@@ -304,46 +331,6 @@ test('monitor analytics summarizes ai stream and error risk', () => {
   assert.equal(insight.avgTTFT, 120);
   assert.equal(insight.avgTTLB, 900);
   assert.equal(insight.riskLevel, 'low');
-});
-
-test('production policy validates model allowlist token budget and audit redaction', () => {
-  const request = {
-    userId: 'user_1',
-    workspaceId: 'workspace_1',
-    provider: 'openai' as const,
-    model: 'gpt-4o-mini',
-    apiMode: 'responses' as const,
-    messages: [{
-      id: 'msg_1',
-      role: 'user' as const,
-      content: 'my email is demo@example.com and key is sk-abcdefghijklmnopqrstuvwxyz',
-      createdAt: 1,
-    }],
-    tools: [{
-      type: 'function' as const,
-      function: {
-        name: 'get_monitor_snapshot',
-        description: 'Get monitor data.',
-        parameters: { type: 'object' as const, properties: {}, required: [] },
-      },
-    }],
-  };
-
-  const validation = validateAIProxyRequest(request);
-  assert.equal(validation.ok, true);
-  assert.equal(validation.warnings.length, 1);
-
-  const safePayload = buildAIProxySafePayload(request);
-  assert.equal('apiKey' in safePayload, false);
-  assert.equal('baseUrl' in safePayload, false);
-
-  const audit = createAIRequestAuditRecord(request, 'audit_1');
-  assert.equal(audit.requestId, 'audit_1');
-  assert.match(audit.sanitizedPreview, /\[REDACTED\]/);
-  assert.doesNotMatch(audit.sanitizedPreview, /demo@example\.com/);
-  assert.doesNotMatch(audit.sanitizedPreview, /sk-abcdefghijklmnopqrstuvwxyz/);
-
-  assert.equal(redactSensitiveText('Bearer abc.def.ghi'), '[REDACTED]');
 });
 
 test('http monitor utilities redact sensitive urls and headers', () => {

@@ -1,4 +1,8 @@
-import { formatMonitorEventsForLLM, skyMonitor, summarizeMonitorSnapshot } from '../monitor-sdk';
+import {
+  formatMonitorEventsForLLM,
+  skyMonitor,
+  summarizeMonitorSnapshot,
+} from '@interview/sky-monitor-sdk';
 
 export interface ToolDefinition {
   type: 'function';

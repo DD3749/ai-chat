@@ -1,52 +1,43 @@
-# 生产代理与安全设计
+# SSE Gateway 专项设计
 
-这个项目的前端可以直连 OpenAI、DeepSeek 或本地 Ollama，适合学习和本地演示。生产环境不建议把第三方 API Key 放在浏览器端，应该增加一层服务端代理。
+## 为什么必须有服务端
 
-## 目标
+浏览器环境无法保守 provider 密钥。把 Key 放在源码、localStorage 或 `VITE_*` 中，本质上都会交付给用户。浏览器也不能决定任意 Base URL、模型、额度或高权限工具。
 
-- 浏览器只携带用户登录态，不暴露模型厂商 API Key。
-- 服务端统一做鉴权、限流、审计、模型白名单和成本控制。
-- 保持 SSE 流式转发能力，前端仍然按 chunk 增量渲染。
-- Tool Calling 必须经过权限确认，危险工具需要服务端二次校验。
+因此 production 分支默认请求 `POST /api/ai/chat`：
 
-## 请求链路
+1. HttpOnly Cookie 恢复 user、workspace 和 role。
+2. 严格 Schema 拒绝 `apiKey`、`baseUrl` 等额外字段。
+3. 服务端检查 provider/model allowlist、消息数、Prompt 预算、分钟限流和每日额度。
+4. 从服务端环境读取 endpoint 与 Key。
+5. 将 provider 的 SSE/JSONL 原样流回浏览器，浏览器复用统一 parser。
+6. 用户 Abort 时向上游传播取消。
+7. 写入脱敏审计和低基数指标。
 
-1. 前端把 `messages`、`tools`、`provider`、`model` 发送到 `/api/ai/chat`。
-2. 服务端读取用户身份，校验会话权限、模型白名单和每日额度。
-3. 服务端从安全存储读取厂商 API Key，拼装真实请求。
-4. 服务端以流式方式转发模型返回的 SSE，不缓存完整敏感内容。
-5. 前端解析 SSE，使用 `requestAnimationFrame` 合并 UI 更新，结束后持久化最终消息。
+## 为什么不在服务端拼成完整 JSON 再返回
 
-## 服务端必须做的校验
+完整缓冲会失去首 token 体验，增加内存和尾延迟。Gateway 使用 Web Stream 转发 chunk，前端再按协议事件解析。反向代理必须关闭响应缓冲并允许长连接，否则应用代码虽然流式，用户仍会一次性收到。
 
-- `model` 只能来自配置白名单。
-- `baseUrl` 不允许由前端任意传入，避免 SSRF。
-- `messages` 做长度限制，单次请求限制 token 预算。
-- `tools` 只能使用服务端注册表中的工具定义。
-- 工具参数使用 JSON Schema 校验，且工具执行结果按大小截断。
-- 对文件上传做大小、类型和内容扫描限制。
+## Tool Calling
 
-## 前端已经具备的配合点
+Gateway 只向模型暴露服务端注册的 Tool Schema。模型返回 tool intent 后：
 
-- 设置页支持 provider/model/baseUrl/API mode 切换，后续可以把 baseUrl 指向自建代理。
-- `llmClient` 已把 Chat Completions、Responses API、Ollama 封装成统一 `chat()` 接口。
-- 工具调用前有用户权限确认弹窗。
-- 本地知识库只把命中的文本片段注入 system context，不上传整库。
-- 流式输出已经用 rAF 合并，降低高频 setState 压力。
-
-## 可扩展接口示例
-
-```http
-POST /api/ai/chat
-Content-Type: application/json
-
-{
-  "provider": "openai",
-  "model": "gpt-4o-mini",
-  "apiMode": "responses",
-  "messages": [],
-  "tools": []
-}
+```text
+model intent -> frontend validation -> user confirmation
+             -> server authorization -> one-time capability
+             -> server execution -> tool result -> next model round
 ```
 
-服务端返回仍然使用 `text/event-stream`，前端可以复用当前解析器。
+弹窗不是唯一安全边界。服务端会重新校验角色、参数和 capability scope，拒绝篡改、过期与重放。
+
+## 可验证点
+
+- Network payload 中没有 API Key 或 Base URL。
+- 非 allowlist model 返回 400。
+- 过快请求返回 429。
+- Prompt 超预算被拒绝。
+- 浏览器中止后上游 fetch 收到 AbortSignal。
+- 审计预览已经脱敏。
+- 生产环境缺少关键 secret 时进程启动失败。
+
+这些行为由 `server/tests/app.test.ts` 和 `server/tests/security.test.ts` 覆盖。

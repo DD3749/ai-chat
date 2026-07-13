@@ -1,10 +1,9 @@
 # Sky Monitor SDK：前端与大模型监控深度融合指南
 
-> 当前仓库已完成 P0 / P1 / P2 原型实现：代码位于 `src/monitor-sdk`，并已接入 `ai-chat` 右侧监控面板和 `get_monitor_snapshot` 工具。详细实现说明见 `docs/monitor_sdk_p0_p1_p2.md`，简历写法见 `docs/resume_monitor_sdk_linkage.md`。
+> 当前仓库已完成 P0 / P1 / P2：SDK 源码位于独立 workspace `packages/sky-monitor-sdk`，并通过受控服务端工具与 AI Chat 联动。当前事实以 `docs/monitor_sdk_p0_p1_p2.md` 为准。
 
 ## 1. 产品定位与核心价值
-跳出传统的 CRUD 页面开发，打造一款无侵入式的底座监控 SDK。
-不仅用于监控常规的前端 JS 异常与网络性能，针对现代 AI 时代的痛点，独创**大模型流式响应（SSE）专项监控体系**。最终能够通过 npm 发布，并且直接串联到我们的 Agent 项目中，实现“监控 -> 截获 -> AI 解析 -> 自动定损”的**研发自治闭环**。
+这是一个不绑定 React/Vue 的浏览器监控 SDK。除常规 JS 异常与网络性能外，它补充采集大模型流式响应的 TTFT、TTLB、Stall 等指标，并与 Agent 项目串联，形成“监控采集 -> 权限确认 -> AI 辅助诊断”的可验证闭环。
 
 ---
 

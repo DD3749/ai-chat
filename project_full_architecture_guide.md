@@ -1,5 +1,7 @@
 # ai-chat 项目全链路构建说明书
 
+> 本文讲解 `study/demo-mastery` 的前端构建过程。当前 `production` 分支的服务端与部署架构以 `docs/PRODUCTION_ARCHITECTURE.md` 为准。
+
 本文目标是把项目的构建思路、代码结构、关键实现与设计取舍一次性讲清楚，帮助你达到两个效果：
 
 1. 能解释这个项目是如何从 0 到 1 构建出来的

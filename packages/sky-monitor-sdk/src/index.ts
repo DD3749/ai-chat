@@ -1,3 +1,37 @@
-// 面试生产级包骨架：当前源码仍由 ai-chat 的 src/monitor-sdk 维护。
-// 真正发布 npm 时，将 src/monitor-sdk 拆入本 package 并用 tsup 输出 ESM/CJS/UMD。
-export * from '../../../src/monitor-sdk';
+export { skyMonitor, SkyMonitorSDK } from './core';
+export { startAIStreamTrace } from './aiStreamTrace';
+export {
+  abortAIStreamMetric,
+  completeAIStreamMetric,
+  createAIStreamMetric,
+  failAIStreamMetric,
+  markAIStreamResponse,
+  recordAIStreamChunk,
+} from './aiStreamMetrics';
+export { formatMonitorEventsForLLM, summarizeMonitorSnapshot } from './analytics';
+export type { MonitorInsight } from './analytics';
+export {
+  normalizeFetchRequest,
+  redactUrl,
+  sanitizeHeaders,
+  shouldIgnoreUrl,
+} from './httpUtils';
+export {
+  ErrorPlugin,
+  HttpPlugin,
+  PerformancePlugin,
+  ReplayPlugin,
+  RRWebPlugin,
+  RoutePlugin,
+  SessionPlugin,
+} from './plugins';
+export type {
+  AIStreamMetric,
+  AIStreamStartMeta,
+  MonitorCaptureInput,
+  MonitorContext,
+  MonitorEvent,
+  MonitorPlugin,
+  MonitorSDKConfig,
+  MonitorSnapshot,
+} from './types';

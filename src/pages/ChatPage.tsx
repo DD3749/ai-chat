@@ -4,7 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import ChatMessage from '../components/ChatMessage';
 import { buildKnowledgeContext } from '../services/knowledgeBase';
 import { llmClient } from '../services/llmClient';
-import { myToolHandlers, myTools } from '../services/toolsRegistry';
+import { executeGovernedTool } from '../services/toolGateway';
+import { myTools } from '../services/toolsRegistry';
 import {
   MAX_TOOL_CALL_ROUNDS,
   parseToolArguments,
@@ -94,7 +95,6 @@ export default function ChatPage() {
   const openAIAPIMode = useSettingStore((state) => state.apiMode.openai);
 
   const knowledgeFiles = useKnowledgeStore((state) => state.files);
-  const knowledgeChunks = useKnowledgeStore((state) => state.chunks);
   const knowledgeHits = useKnowledgeStore((state) => state.lastHits);
   const knowledgeLoading = useKnowledgeStore((state) => state.loading);
   const knowledgeError = useKnowledgeStore((state) => state.error);
@@ -104,6 +104,10 @@ export default function ChatPage() {
   const clearKnowledgeBase = useKnowledgeStore((state) => state.clearKnowledgeBase);
   const searchKnowledge = useKnowledgeStore((state) => state.searchKnowledge);
   const clearLastHits = useKnowledgeStore((state) => state.clearLastHits);
+  const knowledgeChunkCount = useMemo(
+    () => knowledgeFiles.reduce((total, file) => total + file.chunkCount, 0),
+    [knowledgeFiles],
+  );
   const monitorEvents = useMonitorStore((state) => state.events);
   const monitorInsight = useMonitorStore((state) => state.insight);
   const monitorQueueSize = useMonitorStore((state) => state.queueSize);
@@ -202,7 +206,12 @@ export default function ChatPage() {
     }
   }, [currentMessages, isGenerating, autoScrollAllowed]);
 
-  useEffect(() => () => flushAssistantUpdate(), [flushAssistantUpdate]);
+  useEffect(() => () => {
+    abortControllerRef.current?.abort();
+    approvalResolverRef.current?.(false);
+    approvalResolverRef.current = null;
+    flushAssistantUpdate();
+  }, [flushAssistantUpdate]);
 
   const requestToolApproval = useCallback(
     (name: string, args: Record<string, unknown>) =>
@@ -263,7 +272,11 @@ export default function ChatPage() {
   };
 
   const generateReply = useCallback(
-    async (convId: string, currentContext: Message[], toolRound = 0): Promise<void> => {
+    async function runGenerateReply(
+      convId: string,
+      currentContext: Message[],
+      toolRound = 0,
+    ): Promise<void> {
       const aiMessagePlaceholder: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
@@ -337,13 +350,13 @@ export default function ChatPage() {
       const nextContext = [...currentContext, assistantMsgWithTool];
 
       for (const tool of toolCalls) {
-        const handler = myToolHandlers[tool.name];
+        const toolDefinition = myTools.find((item) => item.function.name === tool.name);
         let toolResult = JSON.stringify({
           success: false,
           error: '工具调用失败：未找到对应工具处理函数。',
         });
 
-        if (!handler) {
+        if (!toolDefinition) {
           addTrace('工具不存在', tool.name);
         } else {
           const args = parseToolArguments(tool.arguments);
@@ -360,7 +373,7 @@ export default function ChatPage() {
               setAgentStatus('tool_running');
               addTrace('执行工具', tool.name);
               updateLatestMessage(convId, `[系统提示] 正在调用工具 ${tool.name} ...`);
-              toolResult = JSON.stringify(await handler(validation.args));
+              toolResult = JSON.stringify(await executeGovernedTool(tool.name, validation.args));
               addTrace('工具执行完成', tool.name);
             }
           }
@@ -378,7 +391,7 @@ export default function ChatPage() {
         nextContext.push(toolMsg);
       }
 
-      await generateReply(convId, nextContext, toolRound + 1);
+      await runGenerateReply(convId, nextContext, toolRound + 1);
     },
     [
       addMessage,
@@ -397,47 +410,63 @@ export default function ChatPage() {
 
     resetTrace('收到用户问题', question.slice(0, 80));
     setAgentStatus('preparing');
-
-    let targetConvId = id ?? null;
-    let historyToSend: Message[] = [];
-
-    if (!targetConvId) {
-      targetConvId = await createConversation(`${question.slice(0, 15)}...`);
-      navigate(`/chat/${targetConvId}`);
-    } else {
-      const conversation = conversations.find((item) => item.id === targetConvId);
-      if (!conversation) return;
-      historyToSend = conversation.messages.slice(-MAX_CONTEXT_MESSAGES);
-    }
-
-    setAgentStatus('retrieving');
-    const retrievedHits = knowledgeChunks.length > 0 ? searchKnowledge(question, 4) : [];
-    const knowledgeContext = buildKnowledgeContext(retrievedHits);
-    const knowledgeMessages = knowledgeContext ? [createSystemMessage(knowledgeContext)] : [];
-    addTrace(
-      '知识库检索',
-      retrievedHits.length > 0
-        ? `命中 ${retrievedHits.length} 个片段`
-        : knowledgeChunks.length > 0
-          ? '未命中'
-          : '无本地知识文件',
-    );
-
-    const userMessage: Message = {
-      id: crypto.randomUUID(),
-      role: 'user',
-      content: question,
-      createdAt: Date.now(),
-    };
-
-    await addMessage(targetConvId, userMessage);
-    setInput('');
     setIsGenerating(true);
     setAutoScrollAllowed(true);
-
     abortControllerRef.current = new AbortController();
+
     try {
+      let targetConvId = id ?? null;
+      let historyToSend: Message[] = [];
+
+      if (!targetConvId) {
+        targetConvId = await createConversation(`${question.slice(0, 15)}...`);
+        navigate(`/chat/${targetConvId}`);
+      } else {
+        const conversation = conversations.find((item) => item.id === targetConvId);
+        if (!conversation) throw new Error('当前会话不存在，请重新选择会话。');
+        historyToSend = conversation.messages.slice(-MAX_CONTEXT_MESSAGES);
+      }
+
+      setAgentStatus('retrieving');
+      let retrievedHits = [] as Awaited<ReturnType<typeof searchKnowledge>>;
+      if (knowledgeChunkCount > 0) {
+        try {
+          retrievedHits = await searchKnowledge(question, 4);
+        } catch (error) {
+          addTrace(
+            '知识库检索降级',
+            error instanceof Error ? error.message : '检索服务不可用',
+          );
+        }
+      }
+      const knowledgeContext = buildKnowledgeContext(retrievedHits);
+      const knowledgeMessages = knowledgeContext ? [createSystemMessage(knowledgeContext)] : [];
+      addTrace(
+        '知识库检索',
+        retrievedHits.length > 0
+          ? `命中 ${retrievedHits.length} 个片段`
+          : knowledgeChunkCount > 0
+            ? '未命中或已降级'
+            : '无本地知识文件',
+      );
+
+      const userMessage: Message = {
+        id: crypto.randomUUID(),
+        role: 'user',
+        content: question,
+        createdAt: Date.now(),
+      };
+
+      await addMessage(targetConvId, userMessage);
+      setInput('');
       await generateReply(targetConvId, [...knowledgeMessages, ...historyToSend, userMessage]);
+    } catch (error) {
+      const isAbortError = error instanceof Error && error.name === 'AbortError';
+      setAgentStatus(isAbortError ? 'aborted' : 'failed');
+      addTrace(
+        isAbortError ? '发送已停止' : '发送流程失败',
+        error instanceof Error ? error.message : '未知错误',
+      );
     } finally {
       flushAssistantUpdate();
       setIsGenerating(false);
@@ -570,7 +599,7 @@ export default function ChatPage() {
             <div>
               <strong>知识库</strong>
               <span>
-                {knowledgeFiles.length} 个文件 / {knowledgeChunks.length} 个片段
+                {knowledgeFiles.length} 个文件 / {knowledgeChunkCount} 个片段
               </span>
             </div>
             <div className="knowledge-actions">
@@ -662,7 +691,7 @@ export default function ChatPage() {
           <div className="tool-approval-dialog" role="dialog" aria-modal="true">
             <div className="tool-approval-kicker">Tool Permission</div>
             <h3>允许模型调用工具？</h3>
-            <p>模型请求执行本地工具，确认后才会把工具结果回填给模型继续推理。</p>
+            <p>模型请求执行受控工具，确认后才会把工具结果回填给模型继续推理。</p>
             <div className="tool-approval-meta">
               <span>工具</span>
               <strong>{pendingToolApproval.name}</strong>

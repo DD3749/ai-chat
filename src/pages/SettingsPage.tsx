@@ -1,108 +1,170 @@
+import type { CSSProperties, ChangeEvent } from 'react';
 import { useSettingStore } from '../stores/settingStore';
-import type { AIProvider, OpenAIAPIMode } from '../types';
+import { useAuthStore } from '../stores/authStore';
+import type { AIProvider, ConnectionMode, OpenAIAPIMode } from '../types';
 
 export default function SettingsPage() {
-  const {
-    provider,
-    setProvider,
-    models,
-    setModel,
-    apiKeys,
-    setApiKey,
-    baseUrl,
-    setBaseUrl,
-    apiMode,
-    setOpenAIAPIMode,
-  } = useSettingStore();
+  const connectionMode = useSettingStore((state) => state.connectionMode);
+  const productionApiUrl = useSettingStore((state) => state.productionApiUrl);
+  const provider = useSettingStore((state) => state.provider);
+  const model = useSettingStore((state) => state.models[state.provider]);
+  const apiKey = useSettingStore((state) =>
+    state.provider === 'ollama' ? '' : state.apiKeys[state.provider],
+  );
+  const baseUrl = useSettingStore((state) => state.baseUrl[state.provider]);
+  const openAIAPIMode = useSettingStore((state) => state.apiMode.openai);
+  const setConnectionMode = useSettingStore((state) => state.setConnectionMode);
+  const setProductionApiUrl = useSettingStore((state) => state.setProductionApiUrl);
+  const setProvider = useSettingStore((state) => state.setProvider);
+  const setModel = useSettingStore((state) => state.setModel);
+  const setApiKey = useSettingStore((state) => state.setApiKey);
+  const setBaseUrl = useSettingStore((state) => state.setBaseUrl);
+  const setOpenAIAPIMode = useSettingStore((state) => state.setOpenAIAPIMode);
+  const principal = useAuthStore((state) => state.principal);
+  const logout = useAuthStore((state) => state.logout);
 
-  const handleProviderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setProvider(e.target.value as AIProvider);
+  const handleProviderChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    setProvider(event.target.value as AIProvider);
   };
 
   return (
-    <div className="page-container">
-      <h1 style={{ marginBottom: 30 }}>系统设置</h1>
-
-      <div className="setting-card">
-        <h3>默认 AI 引擎</h3>
-        <select
-          value={provider}
-          onChange={handleProviderChange}
-          style={inputStyle}
-        >
-          <option value="ollama">本地大模型 (Ollama)</option>
-          <option value="deepseek">DeepSeek API</option>
-          <option value="openai">OpenAI API</option>
-        </select>
+    <div className="page-container settings-page">
+      <div className="settings-heading">
+        <div>
+          <span className="settings-eyebrow">Runtime</span>
+          <h1>系统设置</h1>
+        </div>
+        <span className={`runtime-badge ${connectionMode}`}>
+          {connectionMode === 'production-proxy' ? '生产代理' : '本地直连'}
+        </span>
       </div>
 
-      <div className="setting-card">
-        <h3>当前引擎配置 ({provider.toUpperCase()})</h3>
+      <section className="setting-card">
+        <h2>连接模式</h2>
+        <div className="mode-segment" role="group" aria-label="连接模式">
+          {([
+            ['production-proxy', '生产代理'],
+            ['local-direct', '本地直连'],
+          ] as Array<[ConnectionMode, string]>).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={connectionMode === value ? 'active' : ''}
+              onClick={() => setConnectionMode(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
-        {provider !== 'ollama' && (
+        {connectionMode === 'production-proxy' ? (
           <div className="form-group">
-            <label>API Key</label>
+            <label htmlFor="production-api-url">后端 API 地址</label>
             <input
+              id="production-api-url"
+              type="url"
+              placeholder="同源部署时留空"
+              value={productionApiUrl}
+              onChange={(event) => setProductionApiUrl(event.target.value)}
+              style={inputStyle}
+            />
+            <small>密钥、模型白名单、限流和审计由服务端统一管理。</small>
+          </div>
+        ) : (
+          <p className="settings-notice">
+            本地直连用于学习和离线调试。API Key 仅保存在当前页面内存，刷新后会清空。
+          </p>
+        )}
+      </section>
+
+      {connectionMode === 'production-proxy' && principal && (
+        <section className="setting-card session-section">
+          <h2>工作区会话</h2>
+          <dl>
+            <div><dt>账号</dt><dd>{principal.email}</dd></div>
+            <div><dt>工作区</dt><dd>{principal.workspaceId}</dd></div>
+            <div><dt>角色</dt><dd>{principal.role}</dd></div>
+          </dl>
+          <button type="button" className="session-logout" onClick={() => void logout()}>
+            退出登录
+          </button>
+        </section>
+      )}
+
+      <section className="setting-card">
+        <h2>模型配置</h2>
+        <div className="form-group">
+          <label htmlFor="provider">AI 引擎</label>
+          <select id="provider" value={provider} onChange={handleProviderChange} style={inputStyle}>
+            <option value="ollama">本地大模型 (Ollama)</option>
+            <option value="deepseek">DeepSeek API</option>
+            <option value="openai">OpenAI API</option>
+          </select>
+        </div>
+
+        {connectionMode === 'local-direct' && provider !== 'ollama' && (
+          <div className="form-group">
+            <label htmlFor="api-key">API Key</label>
+            <input
+              id="api-key"
               type="password"
+              autoComplete="off"
               placeholder="sk-..."
-              value={apiKeys[provider as 'openai' | 'deepseek']}
-              onChange={(e) => setApiKey(provider, e.target.value)}
+              value={apiKey}
+              onChange={(event) => setApiKey(provider, event.target.value)}
               style={inputStyle}
             />
           </div>
         )}
 
         <div className="form-group">
-          <label>模型名称 (Model ID)</label>
+          <label htmlFor="model">模型名称 (Model ID)</label>
           <input
+            id="model"
             type="text"
-            value={models[provider]}
-            onChange={(e) => setModel(provider, e.target.value)}
+            value={model}
+            onChange={(event) => setModel(provider, event.target.value)}
             style={inputStyle}
           />
+          {connectionMode === 'production-proxy' && <small>模型必须位于服务端白名单中。</small>}
         </div>
 
         {provider === 'openai' && (
           <div className="form-group">
-            <label>OpenAI API Mode</label>
+            <label htmlFor="openai-api-mode">OpenAI API 模式</label>
             <select
-              value={apiMode.openai}
-              onChange={(e) => setOpenAIAPIMode(e.target.value as OpenAIAPIMode)}
+              id="openai-api-mode"
+              value={openAIAPIMode}
+              onChange={(event) => setOpenAIAPIMode(event.target.value as OpenAIAPIMode)}
               style={inputStyle}
             >
               <option value="chat-completions">Chat Completions</option>
               <option value="responses">Responses API</option>
             </select>
-            <small style={{ color: '#64748b' }}>
-              Responses API 作为新版适配层，适合展示工具调用和流式事件解析能力。
-            </small>
           </div>
         )}
 
-        <div className="form-group">
-          <label>API Base URL</label>
-          <input
-            type="text"
-            value={baseUrl[provider]}
-            onChange={(e) => setBaseUrl(provider, e.target.value)}
-            style={inputStyle}
-          />
-          {provider === 'ollama' && (
-            <small style={{ color: '#64748b' }}>
-              * Ollama 默认通过 Vite 代理 /api/ollama 解决跨域。
-            </small>
-          )}
-        </div>
-      </div>
+        {connectionMode === 'local-direct' && (
+          <div className="form-group">
+            <label htmlFor="base-url">API Base URL</label>
+            <input
+              id="base-url"
+              type="text"
+              value={baseUrl}
+              onChange={(event) => setBaseUrl(provider, event.target.value)}
+              style={inputStyle}
+            />
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-const inputStyle: React.CSSProperties = {
+const inputStyle: CSSProperties = {
   width: '100%',
-  padding: '10px',
+  padding: '10px 12px',
   marginTop: '8px',
-  marginBottom: '16px',
   borderRadius: '6px',
   border: '1px solid #cbd5e1',
   fontSize: '14px',

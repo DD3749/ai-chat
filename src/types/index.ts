@@ -25,6 +25,7 @@ export interface Conversation {
 
 export type AIProvider = 'ollama' | 'openai' | 'deepseek';
 export type OpenAIAPIMode = 'chat-completions' | 'responses';
+export type ConnectionMode = 'local-direct' | 'production-proxy';
 
 export interface AIModel {
   id: string;
@@ -33,6 +34,8 @@ export interface AIModel {
 }
 
 export interface Settings {
+  connectionMode: ConnectionMode;
+  productionApiUrl: string;
   provider: AIProvider;
   models: {
     ollama: string;

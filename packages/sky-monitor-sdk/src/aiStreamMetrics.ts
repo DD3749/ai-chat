@@ -3,8 +3,9 @@ import type { AIStreamMetric, AIStreamStartMeta } from './types';
 export const DEFAULT_STALL_THRESHOLD = 1200;
 
 function createMetricId(): string {
-  const randomUUID = globalThis.crypto?.randomUUID;
-  if (randomUUID) return `stream_${randomUUID()}`;
+  if (globalThis.crypto?.randomUUID) {
+    return `stream_${globalThis.crypto.randomUUID()}`;
+  }
   return `stream_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`;
 }
 

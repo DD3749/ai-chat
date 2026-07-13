@@ -11,6 +11,7 @@ export type MonitorEventType =
   | 'route:change'
   | 'replay:interaction'
   | 'replay:mutation'
+  | 'replay:segment'
   | 'ai_stream:start'
   | 'ai_stream:complete'
   | 'ai_stream:error'
@@ -59,6 +60,9 @@ export interface MonitorSDKConfig {
   debug?: boolean;
   sampleRate?: number;
   maxEvents?: number;
+  batchSize?: number;
+  flushIntervalMs?: number;
+  maxRetries?: number;
   plugins?: MonitorPlugin[];
 }
 
