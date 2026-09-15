@@ -19,7 +19,7 @@ const defaultConfig: MonitorSDKConfig = {
   maxEvents: 300,
 };
 
-export class SkyMonitorSDK {
+export class AIMonitorSDK {
   private config: MonitorSDKConfig = defaultConfig;
   private sessionId = createMonitorId('session');
   private events: MonitorEvent[] = [];
@@ -58,7 +58,7 @@ export class SkyMonitorSDK {
 
     this.capture({
       type: 'sdk:init',
-      name: 'Sky Monitor SDK initialized',
+      name: 'AI Monitor SDK initialized',
       payload: {
         appId: this.config.appId,
         env: this.config.env,
@@ -103,7 +103,7 @@ export class SkyMonitorSDK {
 
     void this.transport?.enqueue(event);
     if (this.config.debug) {
-      console.info('[SkyMonitor]', event.type, event.name, event.payload);
+      console.info('[AIMonitor]', event.type, event.name, event.payload);
     }
   }
 
@@ -164,4 +164,4 @@ export class SkyMonitorSDK {
   }
 }
 
-export const skyMonitor = new SkyMonitorSDK();
+export const aiMonitor = new AIMonitorSDK();

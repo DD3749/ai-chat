@@ -1,6 +1,6 @@
-# Sky Monitor SDK：前端与大模型监控深度融合指南
+# AI Monitor SDK：前端与大模型监控深度融合指南
 
-> 当前仓库已完成 P0 / P1 / P2：SDK 源码位于独立 workspace `packages/sky-monitor-sdk`，并通过受控服务端工具与 AI Chat 联动。当前事实以 `docs/monitor_sdk_p0_p1_p2.md` 为准。
+> 当前仓库已完成 P0 / P1 / P2：SDK 源码位于独立 workspace `packages/AI-monitor-sdk`，并通过受控服务端工具与 AI Chat 联动。当前事实以 `docs/monitor_sdk_p0_p1_p2.md` 为准。
 
 ## 1. 产品定位与核心价值
 这是一个不绑定 React/Vue 的浏览器监控 SDK。除常规 JS 异常与网络性能外，它补充采集大模型流式响应的 TTFT、TTLB、Stall 等指标，并与 Agent 项目串联，形成“监控采集 -> 权限确认 -> AI 辅助诊断”的可验证闭环。
@@ -20,10 +20,10 @@
 SDK 核心框架极为精简，调度各个独立的插件（Plugin），支持开发者用 Tree-Shaking 自由选用组装：
 
 ```ts
-import SkyMonitor from '@yourname/sky-monitor-sdk';
-import { ErrorPlugin, SSEPerfPlugin, RrwebPlugin } from '@yourname/sky-monitor-sdk/plugins';
+import AIMonitor from '@dd3749/ai-monitor-sdk';
+import { ErrorPlugin, SSEPerfPlugin, RrwebPlugin } from '@dd3749/ai-monitor-sdk/plugins';
 
-SkyMonitor.init({
+AIMonitor.init({
   dsn: 'https://your-report-server.com/api',
   plugins: [
     new ErrorPlugin(),         // 捕获 JS 运行时报错、Promise 未捕获异常

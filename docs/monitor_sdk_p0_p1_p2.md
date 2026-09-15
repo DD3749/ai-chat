@@ -1,12 +1,12 @@
-# Sky Monitor SDK P0 / P1 / P2
+# AI Monitor SDK P0 / P1 / P2
 
 ## P0：独立 SDK 与基础采集
 
 已实现：
 
-- 源码独立在 `packages/sky-monitor-sdk`，宿主按包名引用。
+- 源码独立在 `packages/AI-monitor-sdk`，宿主按包名引用。
 - tsup 输出 ESM、CommonJS、source map 和 `.d.ts`。
-- `SkyMonitorSDK` 管理 init、插件 setup/dispose、capture 和最近事件快照。
+- `AIMonitorSDK` 管理 init、插件 setup/dispose、capture 和最近事件快照。
 - 插件采集 Error、Unhandled Rejection、Fetch/XHR、Performance 和 SPA Route。
 - SDK 不依赖 React，React 只通过 Zustand 把快照展示到 UI。
 
@@ -31,8 +31,8 @@ npm run build:sdk
 
 关键代码：
 
-- `packages/sky-monitor-sdk/src/aiStreamMetrics.ts`
-- `packages/sky-monitor-sdk/src/transport.ts`
+- `packages/AI-monitor-sdk/src/aiStreamMetrics.ts`
+- `packages/AI-monitor-sdk/src/transport.ts`
 - `server/routes/monitor.ts`
 - `server/lib/monitorEventStore.ts`
 

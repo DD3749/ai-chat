@@ -546,10 +546,10 @@ export default function ChatPage() {
             )}
           </ol>
 
-          <section className="monitor-sdk-panel" aria-label="Sky Monitor SDK">
+          <section className="monitor-sdk-panel" aria-label="AI Monitor SDK">
             <div className="monitor-sdk-head">
               <div>
-                <span>Sky Monitor SDK</span>
+                <span>AI Monitor SDK</span>
                 <strong className={`monitor-risk ${monitorInsight.riskLevel}`}>
                   {monitorInsight.riskLevel}
                 </strong>

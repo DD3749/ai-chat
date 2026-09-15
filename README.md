@@ -24,7 +24,7 @@
 - Tool Calling：参数校验、用户确认、60 秒签名 capability、参数绑定、一次性执行与审计。
 - HttpOnly 会话、角色权限、CORS、Helmet、请求 ID、审计日志和 Prometheus 指标。
 
-### Sky Monitor SDK
+### AI Monitor SDK
 
 - 独立 npm workspace 包，构建 ESM、CommonJS 和类型声明。
 - 插件化采集 Error、HTTP、Performance、Route、rrweb Replay 与 AI 流式指标。
@@ -38,7 +38,7 @@
 ```mermaid
 flowchart LR
   Browser["React + Zustand<br/>SSE UI / Permission UI"] -->|"HttpOnly session"| API["Fastify API"]
-  SDK["Sky Monitor SDK<br/>Error / SSE / rrweb"] -->|Batch report| API
+  SDK["AI Monitor SDK<br/>Error / SSE / rrweb"] -->|Batch report| API
   API --> Policy["Auth / RBAC / Quota<br/>Audit / Tool capability"]
   Policy --> LLM["OpenAI / DeepSeek / Ollama"]
   Policy --> RAG["Knowledge Store<br/>Hybrid retrieval"]
@@ -117,7 +117,7 @@ npm audit --omit=dev --audit-level=high
 | RAG | `server/routes/knowledge.ts`、`server/lib/knowledgeStore.ts` |
 | Tool capability | `server/routes/tools.ts`、`server/tools.ts` |
 | Report Server | `server/routes/monitor.ts`、`server/lib/monitorEventStore.ts` |
-| Monitor SDK | `packages/sky-monitor-sdk/src` |
+| Monitor SDK | `packages/AI-monitor-sdk/src` |
 | E2E | `e2e/production-flow.spec.ts` |
 | 基准测试 | `benchmarks/run.ts`、`docs/BENCHMARKS.md` |
 

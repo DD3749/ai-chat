@@ -31,13 +31,13 @@ import {
   createAIStreamMetric,
   markAIStreamResponse,
   recordAIStreamChunk,
-} from '../packages/sky-monitor-sdk/src/aiStreamMetrics.ts';
-import { summarizeMonitorSnapshot } from '../packages/sky-monitor-sdk/src/analytics.ts';
-import { normalizeFetchRequest, redactUrl, sanitizeHeaders } from '../packages/sky-monitor-sdk/src/httpUtils.ts';
-import { SkyMonitorSDK } from '../packages/sky-monitor-sdk/src/core.ts';
-import { MonitorTransport } from '../packages/sky-monitor-sdk/src/transport.ts';
+} from '../packages/AI-monitor-sdk/src/aiStreamMetrics.ts';
+import { summarizeMonitorSnapshot } from '../packages/AI-monitor-sdk/src/analytics.ts';
+import { normalizeFetchRequest, redactUrl, sanitizeHeaders } from '../packages/AI-monitor-sdk/src/httpUtils.ts';
+import { AIMonitorSDK } from '../packages/AI-monitor-sdk/src/core.ts';
+import { MonitorTransport } from '../packages/AI-monitor-sdk/src/transport.ts';
 import type { ToolDefinition } from '../src/services/toolsRegistry.ts';
-import type { MonitorEvent, MonitorSnapshot } from '../packages/sky-monitor-sdk/src/types.ts';
+import type { MonitorEvent, MonitorSnapshot } from '../packages/AI-monitor-sdk/src/types.ts';
 
 test('monitor SDK owns transport listeners only while initialized', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -52,7 +52,7 @@ test('monitor SDK owns transport listeners only while initialized', () => {
   });
 
   try {
-    const sdk = new SkyMonitorSDK();
+    const sdk = new AIMonitorSDK();
     assert.equal(added, 0);
     sdk.init({ appId: 'lifecycle-test' });
     assert.equal(added, 2);

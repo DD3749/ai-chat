@@ -1,4 +1,4 @@
-# AI Chat + Sky Monitor SDK 生产架构
+# AI Chat + AI Monitor SDK 生产架构
 
 ## 1. 这份实现的边界
 
@@ -17,7 +17,7 @@ flowchart TB
   subgraph Browser
     UI["React UI"]
     State["Zustand + IndexedDB"]
-    MonitorSDK["Sky Monitor SDK"]
+    MonitorSDK["AI Monitor SDK"]
   end
 
   subgraph Fastify
@@ -136,7 +136,7 @@ sequenceDiagram
 
 ### 4.3 Monitor SDK 包
 
-`packages/sky-monitor-sdk` 是独立 workspace，不依赖 React：
+`packages/AI-monitor-sdk` 是独立 workspace，不依赖 React：
 
 - `core.ts`：SDK 生命周期、插件注册、统一 capture。
 - `plugins.ts`：Error、Performance、Fetch/XHR、Route 和动态加载 rrweb。

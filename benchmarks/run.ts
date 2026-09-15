@@ -11,9 +11,9 @@ import {
   completeAIStreamMetric,
   createAIStreamMetric,
   recordAIStreamChunk,
-} from '../packages/sky-monitor-sdk/src/aiStreamMetrics.ts';
-import { MonitorTransport } from '../packages/sky-monitor-sdk/src/transport.ts';
-import type { MonitorEvent } from '../packages/sky-monitor-sdk/src/types.ts';
+} from '../packages/AI-monitor-sdk/src/aiStreamMetrics.ts';
+import { MonitorTransport } from '../packages/AI-monitor-sdk/src/transport.ts';
+import type { MonitorEvent } from '../packages/AI-monitor-sdk/src/types.ts';
 
 function parseHalfPacket<T>(line: string, parser: (value: string) => T | null): T[] {
   const splitAt = Math.floor(line.length / 2);
@@ -147,7 +147,7 @@ async function runTransportBenchmark() {
 }
 
 function artifactSize(name: string) {
-  return statSync(new URL(`../packages/sky-monitor-sdk/dist/${name}`, import.meta.url)).size;
+  return statSync(new URL(`../packages/AI-monitor-sdk/dist/${name}`, import.meta.url)).size;
 }
 
 const report = {

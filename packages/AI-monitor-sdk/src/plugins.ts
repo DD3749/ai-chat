@@ -272,13 +272,13 @@ export class RoutePlugin implements MonitorPlugin {
 
     history.pushState = function patchedPushState(...args) {
       const result = originalPushState.apply(this, args);
-      window.dispatchEvent(new Event('sky-monitor-route-push'));
+      window.dispatchEvent(new Event('ai-monitor-route-push'));
       return result;
     };
 
     history.replaceState = function patchedReplaceState(...args) {
       const result = originalReplaceState.apply(this, args);
-      window.dispatchEvent(new Event('sky-monitor-route-replace'));
+      window.dispatchEvent(new Event('ai-monitor-route-replace'));
       return result;
     };
 
@@ -286,15 +286,15 @@ export class RoutePlugin implements MonitorPlugin {
     const onReplace = () => emitRouteChange('replaceState');
     const onPop = () => emitRouteChange('popstate');
 
-    window.addEventListener('sky-monitor-route-push', onPush);
-    window.addEventListener('sky-monitor-route-replace', onReplace);
+    window.addEventListener('ai-monitor-route-push', onPush);
+    window.addEventListener('ai-monitor-route-replace', onReplace);
     window.addEventListener('popstate', onPop);
 
     return () => {
       history.pushState = originalPushState;
       history.replaceState = originalReplaceState;
-      window.removeEventListener('sky-monitor-route-push', onPush);
-      window.removeEventListener('sky-monitor-route-replace', onReplace);
+      window.removeEventListener('ai-monitor-route-push', onPush);
+      window.removeEventListener('ai-monitor-route-replace', onReplace);
       window.removeEventListener('popstate', onPop);
     };
   }
@@ -422,7 +422,7 @@ export class RRWebPlugin implements MonitorPlugin {
         },
         maskAllInputs: true,
         maskTextSelector: '.message-content, .knowledge-panel, [data-private="true"]',
-        blockClass: 'sky-monitor-block',
+        blockClass: 'ai-monitor-block',
         slimDOMOptions: true,
         recordCanvas: false,
         collectFonts: false,

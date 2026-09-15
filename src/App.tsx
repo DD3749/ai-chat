@@ -13,8 +13,8 @@ import {
   RRWebPlugin,
   RoutePlugin,
   SessionPlugin,
-  skyMonitor,
-} from '@interview/sky-monitor-sdk';
+  aiMonitor,
+} from '@dd3749/ai-monitor-sdk';
 import Sidebar from './components/Sidebar';
 import './App.css';
 
@@ -115,7 +115,7 @@ function ApplicationLayout() {
   useEffect(() => {
     const unbindMonitor = bindMonitor();
     const apiRoot = productionApiUrl.trim().replace(/\/$/, '');
-    skyMonitor.init({
+    aiMonitor.init({
       appId: 'ai-chat',
       env: import.meta.env.MODE,
       dsn: connectionMode === 'production-proxy' ? `${apiRoot}/api/monitor/report` : undefined,
@@ -138,12 +138,12 @@ function ApplicationLayout() {
 
     return () => {
       unbindMonitor();
-      skyMonitor.destroy();
+      aiMonitor.destroy();
     };
   }, [bindMonitor, connectionMode, productionApiUrl]);
 
   useEffect(() => {
-    if (authStatus === 'authenticated') void skyMonitor.flush();
+    if (authStatus === 'authenticated') void aiMonitor.flush();
   }, [authStatus]);
 
   if (connectionMode === 'production-proxy' && authStatus !== 'authenticated') {

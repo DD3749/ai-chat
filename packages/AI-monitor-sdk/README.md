@@ -1,4 +1,4 @@
-# @interview/sky-monitor-sdk
+# AI Monitor SDK
 
 Plugin-based browser monitoring SDK used by AI Chat.
 
@@ -13,7 +13,7 @@ Plugin-based browser monitoring SDK used by AI Chat.
 ## Local development
 
 ```bash
-npm run build -w @interview/sky-monitor-sdk
+npm run build -w @dd3749/ai-monitor-sdk
 ```
 
 The root workspace consumes this package by package name. Source ownership lives entirely in this

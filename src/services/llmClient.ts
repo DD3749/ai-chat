@@ -1,5 +1,5 @@
 import type { AIProvider, Message, OpenAIAPIMode, ToolCall } from '../types';
-import { startAIStreamTrace } from '@interview/sky-monitor-sdk';
+import { startAIStreamTrace } from '@dd3749/ai-monitor-sdk';
 import { useSettingStore } from '../stores/settingStore';
 import { myTools, type ToolDefinition } from './toolsRegistry';
 import {

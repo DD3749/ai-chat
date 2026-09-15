@@ -1,8 +1,8 @@
 import {
   formatMonitorEventsForLLM,
-  skyMonitor,
+  aiMonitor,
   summarizeMonitorSnapshot,
-} from '@interview/sky-monitor-sdk';
+} from '@dd3749/ai-monitor-sdk';
 
 export interface ToolDefinition {
   type: 'function';
@@ -59,7 +59,7 @@ export const myTools: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'get_monitor_snapshot',
-      description: '获取 Sky Monitor SDK 采集到的错误、性能、AI 流式链路和 Replay 采样，用于诊断当前 AI Chat 的运行状态。',
+      description: '获取 AI Monitor SDK 采集到的错误、性能、AI 流式链路和 Replay 采样，用于诊断当前 AI Chat 的运行状态。',
       parameters: {
         type: 'object',
         properties: {
@@ -98,10 +98,10 @@ export const myToolHandlers: Record<string, ToolExecuteFn> = {
 
   get_monitor_snapshot: (args) => {
     const limit = typeof args.limit === 'number' ? Math.min(Math.max(Math.round(args.limit), 1), 60) : 20;
-    const snapshot = skyMonitor.getSnapshot(limit);
+    const snapshot = aiMonitor.getSnapshot(limit);
     const insight = summarizeMonitorSnapshot(snapshot);
 
-    skyMonitor.capture({
+    aiMonitor.capture({
       type: 'tool:call',
       name: 'get_monitor_snapshot',
       payload: {

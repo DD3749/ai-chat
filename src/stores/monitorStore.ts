@@ -1,10 +1,10 @@
 import { create } from 'zustand';
 import {
-  skyMonitor,
+  aiMonitor,
   summarizeMonitorSnapshot,
   type MonitorEvent,
   type MonitorInsight,
-} from '@interview/sky-monitor-sdk';
+} from '@dd3749/ai-monitor-sdk';
 
 interface MonitorState {
   events: MonitorEvent[];
@@ -16,18 +16,18 @@ interface MonitorState {
 }
 
 function createInsight(): MonitorInsight {
-  return summarizeMonitorSnapshot(skyMonitor.getSnapshot(60));
+  return summarizeMonitorSnapshot(aiMonitor.getSnapshot(60));
 }
 
 export const useMonitorStore = create<MonitorState>((set, get) => ({
-  events: skyMonitor.getRecentEvents(60),
+  events: aiMonitor.getRecentEvents(60),
   insight: createInsight(),
-  queueSize: skyMonitor.getSnapshot().queueSize,
+  queueSize: aiMonitor.getSnapshot().queueSize,
 
   bind: () => {
     get().refresh();
-    return skyMonitor.onEvent(() => {
-      const snapshot = skyMonitor.getSnapshot(60);
+    return aiMonitor.onEvent(() => {
+      const snapshot = aiMonitor.getSnapshot(60);
       set({
         events: snapshot.recentEvents,
         insight: summarizeMonitorSnapshot(snapshot),
@@ -37,7 +37,7 @@ export const useMonitorStore = create<MonitorState>((set, get) => ({
   },
 
   refresh: () => {
-    const snapshot = skyMonitor.getSnapshot(60);
+    const snapshot = aiMonitor.getSnapshot(60);
     set({
       events: snapshot.recentEvents,
       insight: summarizeMonitorSnapshot(snapshot),
@@ -46,7 +46,7 @@ export const useMonitorStore = create<MonitorState>((set, get) => ({
   },
 
   clear: () => {
-    skyMonitor.clear();
+    aiMonitor.clear();
     set({
       events: [],
       insight: createInsight(),

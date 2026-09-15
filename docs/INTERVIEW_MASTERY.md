@@ -175,10 +175,10 @@ user -> retrieve -> model -> tool intent -> validate -> confirm
 
 阅读：
 
-- `packages/sky-monitor-sdk/src/core.ts`
-- `packages/sky-monitor-sdk/src/plugins.ts`
-- `packages/sky-monitor-sdk/src/transport.ts`
-- `packages/sky-monitor-sdk/src/aiStreamMetrics.ts`
+- `packages/AI-monitor-sdk/src/core.ts`
+- `packages/AI-monitor-sdk/src/plugins.ts`
+- `packages/AI-monitor-sdk/src/transport.ts`
+- `packages/AI-monitor-sdk/src/aiStreamMetrics.ts`
 - `server/routes/monitor.ts`
 
 必须讲清：

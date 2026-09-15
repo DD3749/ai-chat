@@ -6,7 +6,7 @@ import {
   markAIStreamResponse,
   recordAIStreamChunk,
 } from './aiStreamMetrics';
-import { skyMonitor } from './core';
+import { aiMonitor } from './core';
 import type { AIStreamMetric, AIStreamStartMeta } from './types';
 
 export interface AIStreamTrace {
@@ -22,7 +22,7 @@ export interface AIStreamTrace {
 export function startAIStreamTrace(meta: AIStreamStartMeta): AIStreamTrace {
   let metric = createAIStreamMetric(meta);
 
-  skyMonitor.capture({
+  aiMonitor.capture({
     type: 'ai_stream:start',
     name: 'AI stream started',
     traceId: metric.traceId,
@@ -43,7 +43,7 @@ export function startAIStreamTrace(meta: AIStreamStartMeta): AIStreamTrace {
 
     complete() {
       metric = completeAIStreamMetric(metric);
-      skyMonitor.capture({
+      aiMonitor.capture({
         type: 'ai_stream:complete',
         name: 'AI stream completed',
         traceId: metric.traceId,
@@ -56,7 +56,7 @@ export function startAIStreamTrace(meta: AIStreamStartMeta): AIStreamTrace {
     fail(error) {
       const message = error instanceof Error ? error.message : String(error);
       metric = failAIStreamMetric(metric, message);
-      skyMonitor.capture({
+      aiMonitor.capture({
         type: 'ai_stream:error',
         name: 'AI stream failed',
         severity: 'error',
@@ -69,7 +69,7 @@ export function startAIStreamTrace(meta: AIStreamStartMeta): AIStreamTrace {
 
     abort() {
       metric = abortAIStreamMetric(metric);
-      skyMonitor.capture({
+      aiMonitor.capture({
         type: 'ai_stream:abort',
         name: 'AI stream aborted',
         severity: 'warning',

@@ -1,4 +1,4 @@
-export { skyMonitor, SkyMonitorSDK } from './core';
+export { aiMonitor, AIMonitorSDK } from './core';
 export { startAIStreamTrace } from './aiStreamTrace';
 export {
   abortAIStreamMetric,

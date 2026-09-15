@@ -7,4 +7,4 @@
 - AI Chat 简历表述：[resume_ai_chat.md](resume_ai_chat.md)
 - Monitor SDK 简历表述：[resume_monitor_sdk_linkage.md](resume_monitor_sdk_linkage.md)
 
-一句话定位：AI Chat 是受控的智能分析工作台，Sky Monitor SDK 是可观测数据采集底座；两者通过服务端工具 capability 联动，不让模型直接获得监控权限。
+一句话定位：AI Chat 是受控的智能分析工作台，AI Monitor SDK 是可观测数据采集底座；两者通过服务端工具 capability 联动，不让模型直接获得监控权限。

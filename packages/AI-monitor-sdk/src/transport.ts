@@ -16,7 +16,7 @@ export interface MonitorTransportOptions {
   maxRetries?: number;
 }
 
-const DB_NAME = 'sky-monitor-queue-db';
+const DB_NAME = 'ai-monitor-queue-db';
 const DB_VERSION = 1;
 let dbPromise: Promise<IDBPDatabase<MonitorQueueDB>> | null = null;
 

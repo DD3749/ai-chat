@@ -1,8 +1,8 @@
-# Sky Monitor SDK 简历写法
+# AI Monitor SDK 简历写法
 
 ## 项目名称
 
-Sky Monitor SDK
+AI Monitor SDK
 
 ## 技术栈
 
