@@ -90,6 +90,7 @@ docker compose --env-file .env.production up --build -d
 npm run lint
 npm run typecheck
 npm test
+npm run benchmark
 npm run test:e2e
 npm run build
 npm audit --omit=dev --audit-level=high
@@ -97,10 +98,12 @@ npm audit --omit=dev --audit-level=high
 
 当前自动化覆盖：
 
-- 12 个前端与 SDK 核心逻辑测试。
-- 18 个服务端集成与安全测试。
-- 桌面与移动端 E2E：流式响应、RAG、一次性工具授权、移动抽屉。
-- GitHub Actions：lint、类型、测试、构建、安全审计、Playwright 和 Docker 构建。
+- 13 个前端与 SDK 核心逻辑测试。
+- 19 个服务端集成与安全测试。
+- 6 个桌面与移动端 E2E 场景：流式响应、模型目录、长会话窗口、RAG、一次性工具授权、移动抽屉。
+- GitHub Actions：lint、类型、测试、基准正确性、构建、安全审计、Playwright 和 Docker 构建。
+
+固定输入的测试环境、数据和可写入简历的结论见 [基准测试报告](docs/BENCHMARKS.md)。耗时数据只作为本机快照，CI 断言聚焦解析正确性、批量边界和 DOM 窗口，避免把机器波动当作回归。
 
 ## 关键代码
 
@@ -116,6 +119,7 @@ npm audit --omit=dev --audit-level=high
 | Report Server | `server/routes/monitor.ts`、`server/lib/monitorEventStore.ts` |
 | Monitor SDK | `packages/sky-monitor-sdk/src` |
 | E2E | `e2e/production-flow.spec.ts` |
+| 基准测试 | `benchmarks/run.ts`、`docs/BENCHMARKS.md` |
 
 ## 工程边界
 
@@ -126,6 +130,7 @@ npm audit --omit=dev --audit-level=high
 - [文档索引](docs/README.md)
 - [生产架构与设计取舍](docs/PRODUCTION_ARCHITECTURE.md)
 - [部署、回滚与运维](docs/DEPLOYMENT.md)
+- [基准测试与可复现结果](docs/BENCHMARKS.md)
 - [从 Demo 到三轮技术面的掌握顺序](docs/INTERVIEW_MASTERY.md)
 - [AI Chat 简历写法](docs/resume_ai_chat.md)
 - [Monitor SDK 简历写法](docs/resume_monitor_sdk_linkage.md)

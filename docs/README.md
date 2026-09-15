@@ -5,6 +5,7 @@
 1. [PRODUCTION_ARCHITECTURE.md](PRODUCTION_ARCHITECTURE.md)：已经实现的 P0/P1/P2、信任边界、数据流、风险和商业化替换点。
 2. [DEPLOYMENT.md](DEPLOYMENT.md)：本地演示、真实模型、Docker、密钥、监控、备份、回滚和扩容。
 3. [INTERVIEW_MASTERY.md](INTERVIEW_MASTERY.md)：先学 Demo、再学生产分支的代码顺序与三轮面试训练。
+4. [BENCHMARKS.md](BENCHMARKS.md)：固定输入基准、复现命令、真实数据与简历可用边界。
 
 专项材料：
 

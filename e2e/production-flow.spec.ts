@@ -27,6 +27,41 @@ test('syncs the model catalog and persists settings automatically', async ({ pag
   await expect(page.getByRole('status')).toContainText('偏好已自动保存');
 });
 
+test('limits a 1000-message conversation to the latest 160 DOM messages', async ({ page }) => {
+  const conversationId = `long-session-${Date.now()}`;
+  const messages = Array.from({ length: 1_000 }, (_, index) => ({
+    id: `message-${index}`,
+    role: index % 2 === 0 ? 'user' : 'assistant',
+    content: `Long-session benchmark message ${index}`,
+    createdAt: index,
+  }));
+
+  await page.evaluate(({ id, seededMessages }) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('ai-chat-db', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction('conversations', 'readwrite');
+      transaction.objectStore('conversations').put({
+        id,
+        title: 'Long session benchmark',
+        messages: seededMessages,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      });
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  }), { id: conversationId, seededMessages: messages });
+
+  await page.goto(`/chat/${conversationId}`);
+  await expect(page.locator('.message-wrapper')).toHaveCount(160);
+  await expect(page.locator('.history-window-notice')).toContainText('已隐藏较早 840 条消息');
+});
+
 test('mobile navigation opens as a drawer', async ({ page }, testInfo) => {
   test.skip(!testInfo.project.name.includes('mobile'));
   await page.getByRole('button', { name: '打开导航' }).click();
