@@ -35,8 +35,9 @@ import {
 import { summarizeMonitorSnapshot } from '../packages/sky-monitor-sdk/src/analytics.ts';
 import { normalizeFetchRequest, redactUrl, sanitizeHeaders } from '../packages/sky-monitor-sdk/src/httpUtils.ts';
 import { SkyMonitorSDK } from '../packages/sky-monitor-sdk/src/core.ts';
+import { MonitorTransport } from '../packages/sky-monitor-sdk/src/transport.ts';
 import type { ToolDefinition } from '../src/services/toolsRegistry.ts';
-import type { MonitorSnapshot } from '../packages/sky-monitor-sdk/src/types.ts';
+import type { MonitorEvent, MonitorSnapshot } from '../packages/sky-monitor-sdk/src/types.ts';
 
 test('monitor SDK owns transport listeners only while initialized', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -66,6 +67,54 @@ test('monitor SDK owns transport listeners only while initialized', () => {
       Object.defineProperty(globalThis, 'window', originalWindow);
     } else {
       delete (globalThis as typeof globalThis & { window?: unknown }).window;
+    }
+  }
+});
+
+test('monitor transport serializes concurrent flushes into full batches', async () => {
+  const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const originalFetch = globalThis.fetch;
+  const batchSizes: number[] = [];
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { onLine: true, sendBeacon: () => false },
+  });
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { events: MonitorEvent[] };
+    batchSizes.push(body.events.length);
+    return { ok: true, status: 200 } as Response;
+  }) as typeof fetch;
+
+  const transport = new MonitorTransport({
+    dsn: 'https://monitor.invalid/report',
+    batchSize: 20,
+    flushIntervalMs: 60_000,
+    maxRetries: 0,
+  });
+
+  try {
+    for (let index = 0; index < 100; index += 1) {
+      await transport.enqueue({
+        id: `event-${index}`,
+        type: 'custom',
+        name: 'batch-test',
+        sessionId: 'batch-session',
+        timestamp: index,
+        severity: 'info',
+        payload: { index },
+      });
+    }
+    await transport.flush();
+
+    assert.deepEqual(batchSizes, [20, 20, 20, 20, 20]);
+    assert.equal(transport.getQueueSize(), 0);
+  } finally {
+    transport.dispose();
+    globalThis.fetch = originalFetch;
+    if (originalNavigator) {
+      Object.defineProperty(globalThis, 'navigator', originalNavigator);
+    } else {
+      delete (globalThis as typeof globalThis & { navigator?: unknown }).navigator;
     }
   }
 });

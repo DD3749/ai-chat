@@ -60,6 +60,8 @@ export class MonitorTransport {
   private readonly memoryQueue: MonitorEvent[] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private flushInFlight: Promise<void> | null = null;
+  private flushPending = false;
+  private forceFlushPending = false;
   private disposed = false;
 
   constructor(options: MonitorTransportOptions = {}) {
@@ -86,22 +88,41 @@ export class MonitorTransport {
     await this.persist(event);
 
     if (this.memoryQueue.length >= this.batchSize) {
-      void this.flush();
+      void this.requestFlush(false);
       return;
     }
     this.scheduleFlush();
   }
 
   async flush(): Promise<void> {
-    if (!this.dsn || this.disposed) return;
-    if (this.flushInFlight) return this.flushInFlight;
+    return this.requestFlush(true);
+  }
 
+  private requestFlush(forcePartialBatch: boolean): Promise<void> {
+    if (!this.dsn || this.disposed) return Promise.resolve();
     this.clearFlushTimer();
-    this.flushInFlight = this.performFlush().finally(() => {
-      this.flushInFlight = null;
-      if (this.memoryQueue.length > 0 && !this.disposed) this.scheduleFlush();
-    });
+    this.flushPending = true;
+    this.forceFlushPending ||= forcePartialBatch;
+
+    if (!this.flushInFlight) {
+      this.flushInFlight = this.drainFlushRequests().finally(() => {
+        this.flushInFlight = null;
+        if (this.memoryQueue.length > 0 && !this.disposed) this.scheduleFlush();
+      });
+    }
     return this.flushInFlight;
+  }
+
+  private async drainFlushRequests(): Promise<void> {
+    while (this.flushPending && !this.disposed) {
+      const forcePartialBatch = this.forceFlushPending;
+      this.flushPending = false;
+      this.forceFlushPending = false;
+
+      const sent = await this.performFlush(forcePartialBatch);
+      if (!sent) return;
+      if (this.memoryQueue.length >= this.batchSize) this.flushPending = true;
+    }
   }
 
   dispose(): void {
@@ -136,18 +157,22 @@ export class MonitorTransport {
     this.flushTimer = null;
   }
 
-  private async performFlush(): Promise<void> {
+  private async performFlush(forcePartialBatch: boolean): Promise<boolean> {
     const persisted = await this.readPersisted();
     const unique = new Map<string, MonitorEvent>();
     for (const event of [...persisted, ...this.memoryQueue]) unique.set(event.id, event);
     const events = [...unique.values()].sort((a, b) => a.timestamp - b.timestamp);
+    const sendCount = forcePartialBatch
+      ? events.length
+      : Math.floor(events.length / this.batchSize) * this.batchSize;
 
-    for (let cursor = 0; cursor < events.length; cursor += this.batchSize) {
-      const batch = events.slice(cursor, cursor + this.batchSize);
+    for (let cursor = 0; cursor < sendCount; cursor += this.batchSize) {
+      const batch = events.slice(cursor, Math.min(cursor + this.batchSize, sendCount));
       const sent = await this.sendWithRetry(batch);
-      if (!sent) break;
+      if (!sent) return false;
       await this.markDelivered(batch);
     }
+    return true;
   }
 
   private async sendWithRetry(events: MonitorEvent[]): Promise<boolean> {
